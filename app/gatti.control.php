@@ -22,8 +22,7 @@ if (!empty($ssa_id) && is_string($ssa_id)) {
 			require_once VARPATH."/public/admin/tab_trabajador/control.php";
 			require_once VARPATH."/public/admin/tab_usu/control.php";
 			require_once VARPATH."/public/admin/tab_auto_msg/control.php";
-			require_once VARPATH."/public/admin/tab_screen/control.php";
-			require_once VARPATH."/public/admin/tab_prod_global/control.php";
+			require_once VARPATH."/public/admin/tab_screen/control.php";		
 			require_once VARPATH."/public/admin/tab_tema/control.php";			
 			require_once VARPATH."/public/admin/tab_pag_web/control.php";
 	        break;
@@ -83,5 +82,4 @@ require_once VARPATH."/public/admin/tab_fav/app.php";
 require_once VARPATH."/public/admin/tab_order/app.php";
 require_once VARPATH."/public/admin/tab_trabajador/app.php";
 require_once VARPATH."/public/admin/tab_cliente/app.php";
-require_once VARPATH."/public/admin/tab_mercado/app.php";
 require_once VARPATH."/public/ofer/slider.php";

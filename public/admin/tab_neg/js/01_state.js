@@ -10,7 +10,18 @@ const negState = {
   dtCat: null,
   nuevoNeg: { nombre: '', slug: '', celular_yape: '' },
   adminTieneNegocio: false,
-  formNeg: { neg_id: 0, cod_neg: '', nombre: '', puesto: '', celular_informes: '', direccion: '', img_logo: '', mercado_id: null, rubros: [] },
+  formNeg: {
+    neg_id: 0,
+    cod_neg: '',
+    nombre: '',
+    puesto: '',
+    celular_informes: '',
+    direccion: '',
+    img_logo: '',
+    fecha_fin_premium: '',
+    mercado_id: null,
+    rubros: []
+  },
   categorias: [],
   categoriasOptions: [],
   mercados: [],
@@ -35,5 +46,9 @@ const negState = {
   rubrosNeg: [],
   dtRubro: null,
   nuevoRubro: { rubro_id: null },
-  rubrosOptions: []
+  rubrosOptions: [],
+  rubrosMaestro: [],
+  dtRubrosMaestro: null,
+  nuevoRubroMaestro: { nombre: '', icono: '📦', orden: 0, is_activo: 1 },
+  formRubroMaestro: { rubro_id: 0, nombre: '', icono: '📦', orden: 0, is_activo: 1 }
 };

@@ -1,5 +1,6 @@
 <?php
 // 3. Crear Ítem
+//    clave_txt vacía => el endpoint genera "txt_" + 6 caracteres aleatorios
 Flight::route('POST /xoxo/reg_item/crear', function(){
     try{
         include DEFINITION;
@@ -7,6 +8,8 @@ Flight::route('POST /xoxo/reg_item/crear', function(){
 
         $data = Flight::request()->data->getData();
         $url_amigable = generar_url_amigable($data['titulo']);
+
+        $clave_txt = clave_txt_o_generar($data['clave_txt'] ?? '', 'reg_item_pag_web', $data['subcat_id']);
 
         DB::insert('reg_item_pag_web',[
             'titulo'            => $data['titulo'],
@@ -17,18 +20,19 @@ Flight::route('POST /xoxo/reg_item/crear', function(){
             'html02'            => $data['html02'] ?? '',
             'is_visible'        => isset($data['is_visible']) ? (int)$data['is_visible'] : 1,
             'precio'            => $data['precio'],
-            'clave_txt'         => $data['clave_txt'],
+            'clave_txt'         => $clave_txt,
             'stock'             => $data['stock'],
             'subcat_pag_web_id' => $data['subcat_id']
         ]);
 
-        Flight::json(['status'=>'ok']);
+        Flight::json(['status'=>'ok','clave_txt'=>$clave_txt]);
     }catch(Exception $e){
         Flight::json(['status'=>'error','msg'=>$e->getMessage()]);
     }
 });
 
 // 4. Editar Ítem
+//    clave_txt vacía => el endpoint genera "txt_" + 6 caracteres aleatorios
 Flight::route('POST /xoxo/reg_item/editar', function(){
     try{
         include DEFINITION;
@@ -43,6 +47,8 @@ Flight::route('POST /xoxo/reg_item/editar', function(){
 
         $url_amigable = generar_url_amigable($d['titulo']);
 
+        $clave_txt = clave_txt_o_generar($d['clave_txt'] ?? '', 'reg_item_pag_web', $d['subcat_id']);
+
         DB::update('reg_item_pag_web',[
             'titulo'            => $d['titulo'],
             'url_amigable'      => $url_amigable,
@@ -52,12 +58,45 @@ Flight::route('POST /xoxo/reg_item/editar', function(){
             'html02'            => $d['html02'] ?? '',
             'is_visible'        => isset($d['is_visible']) ? (int)$d['is_visible'] : 1,
             'precio'            => $d['precio'],
-            'clave_txt'         => $d['clave_txt'],
+            'clave_txt'         => $clave_txt,
             'stock'             => $d['stock'],
             'subcat_pag_web_id' => $d['subcat_id']
         ],"item_pag_web_id=%i", $d['item_pag_web_id']);
 
-        Flight::json(['status'=>'ok']);
+        Flight::json(['status'=>'ok','clave_txt'=>$clave_txt]);
+    }catch(Exception $e){
+        Flight::json(['status'=>'error','msg'=>$e->getMessage()]);
+    }
+});
+
+// 4b. Actualizar solo la clave_txt de un Ítem (lápiz de la columna "Clave TXT" de la tabla)
+//     clave_txt vacía => el endpoint genera "txt_" + 6 caracteres aleatorios
+Flight::route('POST /xoxo/reg_item/actualizarClave', function(){
+    try{
+        include DEFINITION;
+        autentificar_administrador();
+
+        $d = Flight::request()->data->getData();
+        $item_id = (int)($d['item_pag_web_id'] ?? 0);
+
+        if ($item_id <= 0) {
+            Flight::json(['status'=>'error','msg'=>'item_pag_web_id requerido']);
+            return;
+        }
+
+        $row = DB::queryFirstRow("SELECT subcat_pag_web_id FROM reg_item_pag_web WHERE item_pag_web_id=%i", $item_id);
+        if (!$row) {
+            Flight::json(['status'=>'error','msg'=>'Ítem no encontrado']);
+            return;
+        }
+
+        $clave_txt = clave_txt_o_generar($d['clave_txt'] ?? '', 'reg_item_pag_web', $row['subcat_pag_web_id']);
+
+        DB::update('reg_item_pag_web', [
+            'clave_txt' => $clave_txt
+        ], "item_pag_web_id=%i", $item_id);
+
+        Flight::json(['status'=>'ok','clave_txt'=>$clave_txt]);
     }catch(Exception $e){
         Flight::json(['status'=>'error','msg'=>$e->getMessage()]);
     }
@@ -66,6 +105,10 @@ Flight::route('POST /xoxo/reg_item/editar', function(){
 // 5. Endpoint para obtener el árbol de contenido (Web, POS y Sliders)
 //    Devuelve el mismo formato de json_plantilla (web / pos / sliders),
 //    con los pos_subcategoria dentro de cada categoría POS.
+//    Cada producto POS incluye subcategoria_clave_txt (la clave_txt de su subcategoría)
+//    para que el JSON limpio (sin *_id) conserve el vínculo producto -> subcategoría.
+//    clave_txt de imágenes, vídeos, imágenes POS, sliders y subcategorías POS sale
+//    automáticamente porque las consultas usan SELECT *.
 Flight::route('GET /xoxo/arbol_contenido/obtener', function(){
     try {
         include DEFINITION;
@@ -128,8 +171,11 @@ Flight::route('GET /xoxo/arbol_contenido/obtener', function(){
             // Subcategorías POS de la categoría
             $subsPos = DB::query("SELECT * FROM pos_subcategoria WHERE category_id = %i AND borrado_el IS NULL ORDER BY orden ASC, subcategoria_id ASC", $pcat['category_id']);
             $subsPosList = [];
+            $mapaClaveSub = []; // subcategoria_id => clave_txt
             foreach ($subsPos as $sp) {
-                $subsPosList[] = arbol_cast($sp, ['subcategoria_id', 'category_id', 'is_activo', 'orden']);
+                $sp = arbol_cast($sp, ['subcategoria_id', 'category_id', 'is_activo', 'orden']);
+                $mapaClaveSub[$sp['subcategoria_id']] = $sp['clave_txt'] ?? null;
+                $subsPosList[] = $sp;
             }
 
             // Productos de la categoría (a través de la tabla puente)
@@ -143,6 +189,11 @@ Flight::route('GET /xoxo/arbol_contenido/obtener', function(){
                 }
 
                 $prod = arbol_cast($prod, ['product_id', 'neg_id', 'subcategoria_id', 'is_visible', 'cantidad_comprada'], ['price', 'compra_total']);
+
+                // Clave de la subcategoría del producto (sobrevive a la limpieza de *_id del JSON)
+                $prod['subcategoria_clave_txt'] = ($prod['subcategoria_id'] !== null && isset($mapaClaveSub[$prod['subcategoria_id']]))
+                    ? $mapaClaveSub[$prod['subcategoria_id']]
+                    : null;
 
                 // variantes_json se guarda como texto: se devuelve como objeto JSON real
                 if (isset($prod['variantes_json']) && $prod['variantes_json'] !== '') {
@@ -184,4 +235,3 @@ Flight::route('GET /xoxo/arbol_contenido/obtener', function(){
         Flight::json(['status' => 'error', 'msg' => $e->getMessage()], 500);
     }
 });
-

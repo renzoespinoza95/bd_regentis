@@ -1,5 +1,57 @@
 <?php
 
+// ---------------------------------------------------------------------------
+// Utilidades de clave_txt para el módulo tab_pag_web
+// (control.php carga todos los controladores, así que estas funciones también
+//  están disponibles en control03, control04, control05 y control07)
+// ---------------------------------------------------------------------------
+
+// Tabla permitida => columna que define el alcance donde la clave debe ser única
+function cfg_clave_txt_tabla($tabla){
+    $cfg = array(
+        'reg_cat_pag_web'    => 'neg_id',
+        'reg_subcat_pag_web' => 'cat_pag_web_id',
+        'reg_item_pag_web'   => 'subcat_pag_web_id',
+        'reg_pag_item_img'   => 'item_pag_web_id',
+        'reg_pag_item_vid'   => 'item_pag_web_id',
+    );
+    if (!isset($cfg[$tabla])) {
+        throw new Exception('Tabla no permitida para clave_txt: ' . $tabla);
+    }
+    return $cfg[$tabla];
+}
+
+// Genera "txt_" + 6 caracteres aleatorios (a-z, 0-9) que no exista en su alcance
+function generar_clave_txt($tabla, $alcance_id){
+    $col   = cfg_clave_txt_tabla($tabla);
+    $chars = 'abcdefghijklmnopqrstuvwxyz0123456789';
+
+    for ($i = 0; $i < 50; $i++) {
+        $c = 'txt_';
+        for ($j = 0; $j < 6; $j++) {
+            $c .= $chars[random_int(0, 35)];
+        }
+        $n = DB::queryFirstField(
+            "SELECT COUNT(*) FROM `$tabla` WHERE `$col` = %i AND clave_txt = %s",
+            $alcance_id, $c
+        );
+        if ((int)$n === 0) {
+            return $c;
+        }
+    }
+    throw new Exception('No se pudo generar una clave_txt única en ' . $tabla);
+}
+
+// Devuelve la clave escrita por el usuario (sin espacios laterales)
+// o, si viene vacía, una clave generada
+function clave_txt_o_generar($valor, $tabla, $alcance_id){
+    $v = trim((string)$valor);
+    if ($v !== '') {
+        return $v;
+    }
+    return generar_clave_txt($tabla, $alcance_id);
+}
+
 // Nuevo endpoint para obtener info del negocio actual
 Flight::route('GET /xoxo/negocio/info', function(){
     header('Content-Type: application/json; charset=utf-8');
@@ -81,6 +133,7 @@ Flight::route('GET /xoxo/reg_cat/listar', function(){
 });
 
 // 8. Crear Categoría (Asociada al neg_id actual)
+//    clave_txt vacía => el endpoint genera "txt_" + 6 caracteres aleatorios
 Flight::route('POST /xoxo/reg_cat/crear', function(){
     header('Content-Type: application/json; charset=utf-8');
     try {
@@ -90,9 +143,11 @@ Flight::route('POST /xoxo/reg_cat/crear', function(){
 
         $d = Flight::request()->data->getData();
 
+        $clave_txt = clave_txt_o_generar($d['clave_txt'] ?? '', 'reg_cat_pag_web', $neg_id);
+
         DB::insert('reg_cat_pag_web',[
             'titulo'     => $d['titulo'],
-            'clave_txt'  => $d['clave_txt'] ?? '',
+            'clave_txt'  => $clave_txt,
             'url_img'    => $d['url_img'] ?? '',
             'is_visible' => isset($d['is_visible']) ? (int)$d['is_visible'] : 1,
             'texto01'    => $d['texto01'] ?? '',
@@ -100,13 +155,14 @@ Flight::route('POST /xoxo/reg_cat/crear', function(){
             'neg_id'     => $neg_id
         ]);
 
-        echo json_encode(['status'=>'ok']);
+        echo json_encode(['status'=>'ok','clave_txt'=>$clave_txt]);
     } catch (Exception $e) {
         echo json_encode(['status'=>'error','msg'=>$e->getMessage()]);
     }
 });
 
 // 9. Editar Categoría (Mantiene y asegura el neg_id actual)
+//    clave_txt vacía => el endpoint genera "txt_" + 6 caracteres aleatorios
 Flight::route('POST /xoxo/reg_cat/editar', function(){
     header('Content-Type: application/json; charset=utf-8');
     try {
@@ -116,9 +172,11 @@ Flight::route('POST /xoxo/reg_cat/editar', function(){
         
         $d = Flight::request()->data->getData();
 
+        $clave_txt = clave_txt_o_generar($d['clave_txt'] ?? '', 'reg_cat_pag_web', $neg_id);
+
         DB::update('reg_cat_pag_web',[
             'titulo'     => $d['titulo'],
-            'clave_txt'  => $d['clave_txt'] ?? '',
+            'clave_txt'  => $clave_txt,
             'url_img'    => $d['url_img'] ?? '',
             'is_visible' => isset($d['is_visible']) ? (int)$d['is_visible'] : 1,
             'texto01'    => $d['texto01'] ?? '',
@@ -126,7 +184,7 @@ Flight::route('POST /xoxo/reg_cat/editar', function(){
             'neg_id'     => $neg_id
         ],"cat_pag_web_id=%i AND neg_id=%i", $d['cat_pag_web_id'], $neg_id);
 
-        echo json_encode(['status'=>'ok']);
+        echo json_encode(['status'=>'ok','clave_txt'=>$clave_txt]);
     } catch (Exception $e) {
         echo json_encode(['status'=>'error','msg'=>$e->getMessage()]);
     }
@@ -141,7 +199,6 @@ Flight::route('POST /xoxo/reg_cat/actualizar_url_img', function () {
     $data = json_decode(Flight::request()->getBody(), true) ?: Flight::request()->data->getData();
     $cat_id  = $data['cat_pag_web_id'] ?? null;
     $url_img = $data['url_img'] ?? '';
-
     if (!$cat_id) {
         echo json_encode(['success' => false, 'error' => 'ID requerido']);
         return;

@@ -52,9 +52,12 @@ window.vueAppProduct = new Vue({
     ...fotosMethods
   },
   mounted(){
-    this.cargarCategorias();
-    this.cargarSubcategorias();
-    this.listar();
+    Promise.all([
+      this.cargarCategorias(),
+      this.cargarSubcategorias()
+    ]).finally(() => {
+      this.listar();
+    });
 
     const self = this;
 

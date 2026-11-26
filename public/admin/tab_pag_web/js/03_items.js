@@ -86,8 +86,9 @@ const itemMethods = {
     .catch(() => apprise('Error de conexión'));
   },
 
+  // Si la clave se deja vacía, el endpoint genera "txt_" + 6 caracteres y la tabla muestra la generada
   modificarClaveItem(row) {
-    apprise('Modificar Clave TXT:', { input: row.clave_txt || '' }, (r) => {
+    apprise('Modificar Clave TXT (vacío = se genera automáticamente):', { input: row.clave_txt || '' }, (r) => {
       if (r === false || r === null) return;
       
       bloquearUI('Actualizando clave...');
@@ -97,7 +98,7 @@ const itemMethods = {
       })
       .then(res => {
         if (res.data && res.data.status === 'ok') {
-          row.clave_txt = r;
+          row.clave_txt = res.data.clave_txt || r;
           this.filtrarTablaPorSubcat();
           apprise('Clave actualizada correctamente');
         } else {
@@ -109,18 +110,96 @@ const itemMethods = {
     });
   },
 
+  aplicarEstilosTablaItems() {
+    if (!document.getElementById('estiloTablaItemsIzq')) {
+      const style = document.createElement('style');
+      style.id = 'estiloTablaItemsIzq';
+      style.textContent = `
+        #tablaItems_wrapper .dataTables_filter,
+        #tablaItems_filter {
+          float: none !important;
+          clear: both !important;
+          display: block !important;
+          width: 100% !important;
+          text-align: left !important;
+          margin-bottom: 10px !important;
+        }
+        #tablaItems_wrapper .dataTables_filter label,
+        #tablaItems_filter label {
+          display: inline-flex !important;
+          align-items: center !important;
+          gap: 6px !important;
+          float: none !important;
+          text-align: left !important;
+          margin: 0 !important;
+        }
+        #tablaItems_wrapper .dataTables_filter input,
+        #tablaItems_filter input {
+          margin: 0 !important;
+        }
+        #tablaItems_wrapper .dataTables_info,
+        #tablaItems_info {
+          float: none !important;
+          clear: both !important;
+          display: block !important;
+          width: 100% !important;
+          text-align: left !important;
+          padding-top: 8px !important;
+          padding-bottom: 6px !important;
+        }
+        #tablaItems_wrapper .dataTables_paginate,
+        #tablaItems_paginate {
+          float: none !important;
+          clear: both !important;
+          display: block !important;
+          width: 100% !important;
+          text-align: left !important;
+          padding-top: 4px !important;
+          margin-left: 0 !important;
+        }
+        #tablaItems_wrapper .dataTables_paginate ul,
+        #tablaItems_paginate ul {
+          margin: 0 !important;
+          justify-content: flex-start !important;
+        }
+        #tablaItems_wrapper .span6 {
+          float: none !important;
+          width: 100% !important;
+          margin-left: 0 !important;
+          display: block !important;
+          text-align: left !important;
+        }
+      `;
+      document.head.appendChild(style);
+    }
+
+    $('#tablaItems_filter').attr('style', 'float: none !important; clear: both !important; display: block !important; width: 100% !important; text-align: left !important; margin-bottom: 10px !important;');
+    $('#tablaItems_info').attr('style', 'float: none !important; clear: both !important; display: block !important; width: 100% !important; text-align: left !important; padding-top: 8px !important; padding-bottom: 6px !important;');
+    $('#tablaItems_paginate').attr('style', 'float: none !important; clear: both !important; display: block !important; width: 100% !important; text-align: left !important; padding-top: 4px !important; margin-left: 0 !important;');
+  },
+
   filtrarTablaPorSubcat() {
     this.$nextTick(() => {
       if (!this.dt) {
+        const self = this;
         this.dt = $('#tablaItems').DataTable({
           language: (typeof dt_language !== 'undefined' ? dt_language : undefined),
           scrollX: true,
           dom: 'frtip',
-          order: [[0, 'desc']],
-          stripeClasses: []
+          // La columna 0 es "Acciones" (sin encabezado); la columna 1 muestra la ubicación (Categoría / Subcategoría)
+          order: [],
+          stripeClasses: [],
+          columnDefs: [
+            { targets: 0, orderable: false, searchable: false, width: '50px' }
+          ],
+          initComplete: function () {
+            self.aplicarEstilosTablaItems();
+          },
+          drawCallback: function () {
+            self.aplicarEstilosTablaItems();
+          }
         });
 
-        const self = this;
         $('#tablaItems tbody')
           .on('click', '.editar', function () {
             const id = $(this).data('id');
@@ -191,6 +270,23 @@ const itemMethods = {
         const claveTxtVal = i.clave_txt ? i.clave_txt : '';
         const contenidoVal = i.contenido ? i.contenido : '';
 
+        // Ubicación jerárquica: Categoría (cat_pag_web) y Subcategoría (subcat_pag_web)
+        const subcatObj = this.subcategorias.find(s => s.subcat_pag_web_id == i.subcat_pag_web_id);
+        const catObj = subcatObj ? this.categorias.find(c => c.cat_pag_web_id == subcatObj.cat_pag_web_id) : null;
+        const catTitulo = (catObj && catObj.titulo) ? catObj.titulo : (i.cat_titulo || 'Sin categoría');
+        const subcatTitulo = (subcatObj && subcatObj.titulo) ? subcatObj.titulo : (i.subcat_titulo || 'Sin subcategoría');
+
+        const ubicacionHtml = `
+          <div style="display: flex; flex-direction: column; gap: 4px; align-items: flex-start;">
+            <span class="badge badge-info" title="Categoría (cat_pag_web)" style="font-size: 11px; padding: 3px 7px; white-space: nowrap;">
+              📁 ${catTitulo}
+            </span>
+            <span class="badge badge-success" title="Subcategoría (subcat_pag_web)" style="font-size: 11px; padding: 3px 7px; white-space: nowrap;">
+              📂 ${subcatTitulo}
+            </span>
+          </div>
+        `;
+
         // Miniaturas de imágenes
         const imgs = Array.isArray(i.imagenes) ? i.imagenes : [];
         const thumbsHtml = imgs.length
@@ -199,9 +295,35 @@ const itemMethods = {
             ).join('')}</div>`
           : '';
 
+        // Texto con la cantidad de videos (ej: "2 videos"), debajo del título
+        const cantVideos = Array.isArray(i.videos) ? i.videos.length : 0;
+        const videosHtml = cantVideos > 0
+          ? `<div style="margin-top: 4px; font-size: 11px;">
+               <a href="#" class="vid" data-id="${i.item_pag_web_id}" title="Ver videos" style="color: #0088cc; font-weight: bold;">
+                 <i class="fa fa-video-camera"></i> ${cantVideos} ${cantVideos === 1 ? 'video' : 'videos'}
+               </a>
+             </div>`
+          : '';
+
         this.dt.row.add([
-          i.item_pag_web_id,
-          `<div>${i.titulo}</div>${thumbsHtml}`,
+          // COLUMNA 0: ACCIONES (botón turquesa, icono blanco)
+          `
+          <div class="btn-group">
+            <button class="btn btn-mini dropdown-toggle" data-toggle="dropdown" title="Acciones"
+                    style="background: #1abc9c; background-image: none; border-color: #16a085; color: #ffffff; text-shadow: none; box-shadow: none;">
+              <i class="fa fa-cog" style="color: #ffffff;"></i> <span class="caret" style="border-top-color: #ffffff;"></span>
+            </button>
+            <ul class="dropdown-menu">
+              <li><a href="#" class="editar" data-id="${i.item_pag_web_id}">Editar</a></li>
+              <li><a href="#" class="eliminar" data-id="${i.item_pag_web_id}">Eliminar</a></li>
+              <li class="divider"></li>
+              <li><a href="#" class="img" data-id="${i.item_pag_web_id}">Imagen</a></li>
+              <li><a href="#" class="vid" data-id="${i.item_pag_web_id}">Video</a></li>
+            </ul>
+          </div>
+          `,
+          ubicacionHtml,
+          `<div>${i.titulo}</div>${thumbsHtml}${videosHtml}`,
           `
           <div style="display: flex; justify-content: space-between; align-items: center;">
             <span style="word-break: break-all;">${claveTxtVal}</span>
@@ -216,25 +338,12 @@ const itemMethods = {
           </div>
           `,
           `<div style="max-height: 80px; overflow-y: auto; font-size: 12px;">${contenidoVal}</div>`,
-          `<div style="text-align:center;"><input type="checkbox" class="chk-item-visible" data-id="${i.item_pag_web_id}" ${checkedHtml} style="cursor:pointer;"></div>`,
-          `
-          <div class="btn-group">
-            <button class="btn btn-mini dropdown-toggle" data-toggle="dropdown">
-              ⚙ <span class="caret"></span>
-            </button>
-            <ul class="dropdown-menu pull-right">
-              <li><a href="#" class="editar" data-id="${i.item_pag_web_id}">Editar</a></li>
-              <li><a href="#" class="eliminar" data-id="${i.item_pag_web_id}">Eliminar</a></li>
-              <li class="divider"></li>
-              <li><a href="#" class="img" data-id="${i.item_pag_web_id}">Imagen</a></li>
-              <li><a href="#" class="vid" data-id="${i.item_pag_web_id}">Video</a></li>
-            </ul>
-          </div>
-          `
+          `<div style="text-align:center;"><input type="checkbox" class="chk-item-visible" data-id="${i.item_pag_web_id}" ${checkedHtml} style="cursor:pointer;"></div>`
         ]);
       });
 
       this.dt.draw();
+      this.aplicarEstilosTablaItems();
     });
   },
 

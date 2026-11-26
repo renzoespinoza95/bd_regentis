@@ -1,246 +1,274 @@
-let currentNegIdForProp = 0;
-let foundUsuarioData = null;
-let currentUserId = 0;
-
 const propietariosMethods = {
-  abrirModalPropietario(n) {
-    currentNegIdForProp = parseInt(n.neg_id, 10);
-    foundUsuarioData = null;
-    currentUserId = 0;
+  initEventosModalPropietario(){
+    if(this._eventosPropInicializados) return;
+    this._eventosPropInicializados = true;
+    const self = this;
 
-    // Rellenar cabecera del negocio directamente con jQuery
-    $('#modal_neg_nombre').text(n.nombre || '');
-    $('#modal_neg_id').text(n.neg_id ? `(#${n.neg_id})` : '');
-    $('#modal_neg_celular').text(n.celular_informes ? ` | Celular: ${n.celular_informes}` : '');
+    $(document)
+      .on('click', '#btn_modal_buscar_usu', function(){
+        self.buscarUsuarioPorCodigo();
+      })
+      .on('keyup', '#modal_cod_usu', function(e){
+        if(e.key === 'Enter' || e.keyCode === 13){
+          e.preventDefault();
+          self.buscarUsuarioPorCodigo();
+        }
+      })
+      .on('click', '#btn_modal_asignar_usu', function(){
+        const usuId = $(this).data('usu-id') || (self.propietario.usuario && self.propietario.usuario.usu_id);
+        if(usuId) self.asignarPropietario(usuId);
+      })
+      .on('click', '#btn_asignar_usuario_actual', function(){
+        self.asignarAdminActual();
+      })
+      .on('click', '.btn-quitar-prop', function(e){
+        e.preventDefault();
+        const negxusu_id = $(this).data('id');
+        const nombre = $(this).data('nombre') || 'este usuario';
+        self.eliminarPropietarioNeg({ negxusu_id, nombres_apellidos: nombre });
+      })
+      .on('click', '.btn-login-prop', function(e){
+        e.preventDefault();
+        const usu_id = $(this).data('usu-id');
+        const nombre = $(this).data('nombre') || 'este propietario';
+        self.loginComoPropietario({ usu_id, nombres_apellidos: nombre });
+      });
+  },
+  abrirModalPropietario(n){
+    this.initEventosModalPropietario();
+    this.negProp = {
+      neg_id: parseInt(n.neg_id, 10),
+      nombre: n.nombre || '',
+      celular_informes: n.celular_informes || ''
+    };
+    this.propietario = { cod_usu: '', usuario: null };
+    this.listaPropietarios = [];
 
-    // Limpiar campos de búsqueda
+    $('#modal_neg_nombre').text(this.negProp.nombre || '-');
+    $('#modal_neg_id').html(this.negProp.neg_id ? `<span class="label label-inverse">#${this.negProp.neg_id}</span>` : '');
+    $('#modal_neg_celular').html(this.negProp.celular_informes ? `<small style="margin-left:6px;"><i class="icon-phone"></i> ${this.negProp.celular_informes}</small>` : '');
     $('#modal_cod_usu').val('');
     $('#modal_card_usuario').hide();
     $('#btn_asignar_usuario_actual').hide();
+    $('#modal_lista_propietarios').html('<div class="alert alert-info">Cargando propietarios...</div>');
 
-    this.listarPropietariosModal();
     $('#modalPropietario').modal('show');
+    this.cargarPropietariosNeg();
   },
-
-  listarPropietariosModal() {
-    if (!currentNegIdForProp) return;
+  cargarPropietariosNeg(){
+    if(!this.negProp || !this.negProp.neg_id) return;
     this.bloquear('Cargando propietarios...');
-    axios.post(`${this.apphost}/QQvN/neg/propietarios`, { neg_id: currentNegIdForProp })
-      .then(r => {
-        const rows = r.data.rows || [];
-        currentUserId = parseInt(r.data.current_usu_id || 0, 10);
-        
-        // Verificar si el usuario actual está en la lista de propietarios
-        const userInList = rows.some(p => parseInt(p.usu_id, 10) === currentUserId);
-        if (currentUserId > 0 && !userInList) {
-          $('#btn_asignar_usuario_actual').show();
-        } else {
-          $('#btn_asignar_usuario_actual').hide();
-        }
+    axios.post(`${this.apphost}/QQvN/neg/propietarios`, { neg_id: this.negProp.neg_id })
+      .then(r=>{
+        if(r.data.status === 'ok'){
+          this.listaPropietarios = r.data.rows || r.data.data || [];
+          this.currentAdminUsuId = parseInt(r.data.current_usu_id || 0, 10);
 
-        let html = '';
-        if (rows.length === 0) {
-          html = '<div class="alert">No hay propietarios asignados</div>';
-        } else {
-          rows.forEach(p => {
-            html += `
-              <div class="well" style="margin-top:10px;">
-                <div style="display:flex; gap:12px;">
-                  <img src="${p.img_perfil || 'https://barsi-img.b-cdn.net/recursos/sg3f.png'}" style="width:60px; height:60px; border-radius:14px; object-fit:cover;">
-                  <div style="flex:1; color:#fff !important;">
-                    <div style="font-weight:bold; font-size:14px; color:#fff !important;">${p.nombres_apellidos || ''}</div>
-                    <div style="color:#fff !important;">@${p.sobrenombre || ''}</div>
-                    <div style="color:#fff !important;">${p.cod_usu || ''}</div>
-                    <div style="color:#fff !important;">${p.celular || ''}</div>
-                    <div style="color:#fff !important;">${p.email || ''}</div>
-                  </div>
-                  <div style="display:flex; flex-direction:column; gap:6px; align-items:flex-end;">
-                    <button class="btn btn-danger btn-mini btn-eliminar-prop" data-negxusuid="${p.negxusu_id}" type="button">Eliminar asignación</button>
-                    <button class="btn btn-info btn-mini btn-iniciar-sesion-prop" data-usuid="${p.usu_id}" type="button">Iniciar sesión</button>
-                  </div>
-                </div>
-              </div>
-            `;
-          });
-        }
-        $('#modal_lista_propietarios').html(html);
-      })
-      .finally(() => $.unblockUI());
-  }
-};
-
-// Eventos independientes manejados con jQuery para total compatibilidad con el modal
-$(document).ready(function() {
-  // Buscar usuario por código
-  $(document).on('click', '#btn_modal_buscar_usu', function() {
-    const cod_usu = $('#modal_cod_usu').val().trim();
-    if (!cod_usu) {
-      apprise('Ingrese código de usuario');
-      return;
-    }
-    $.blockUI({ message: 'Buscando usuario...' });
-    axios.post((typeof apphost !== 'undefined' ? apphost : '') + '/QQvN/buscarUsuarioCodUsu', { cod_usu: cod_usu })
-      .then(r => {
-        if (r.data.status === 'ok') {
-          foundUsuarioData = r.data.usuario;
-          
-          if (r.data.tiene_negocio) {
-            apprise(`Esta cuenta ya administra un negocio (${r.data.negocio_nombre})`);
-            $('#modal_card_usuario').hide();
-            foundUsuarioData = null;
-            return;
+          const yaAsignadoAdmin = this.currentAdminUsuId && this.listaPropietarios.some(p => parseInt(p.usu_id, 10) === this.currentAdminUsuId);
+          if(this.currentAdminUsuId && !yaAsignadoAdmin){
+            $('#btn_asignar_usuario_actual').show();
+          } else {
+            $('#btn_asignar_usuario_actual').hide();
           }
 
-          $('#modal_usu_img').attr('src', foundUsuarioData.img_perfil || 'https://barsi-img.b-cdn.net/recursos/sg3f.png');
-          $('#modal_usu_nombre').text(foundUsuarioData.nombres_apellidos || '');
-          $('#modal_usu_sobrenombre').text('@' + (foundUsuarioData.sobrenombre || ''));
-          $('#modal_usu_cod').text(foundUsuarioData.cod_usu || '');
-          $('#modal_usu_cel').text(foundUsuarioData.celular || '');
-          $('#modal_usu_email').text(foundUsuarioData.email || '');
+          this.renderListaPropietariosHTML();
+        } else {
+          apprise(r.data.msg || 'No se pudieron cargar los propietarios');
+        }
+      })
+      .catch(err=>{
+        console.error(err);
+        apprise('Error al cargar propietarios');
+      })
+      .finally(()=>$.unblockUI());
+  },
+  renderListaPropietariosHTML(){
+    const $cont = $('#modal_lista_propietarios');
+    if(!this.listaPropietarios || this.listaPropietarios.length === 0){
+      $cont.html('<div class="alert">No hay propietarios asignados</div>');
+      return;
+    }
+
+    let html = `
+      <table class="table table-bordered table-striped table-condensed" style="margin-bottom:0;">
+        <thead>
+          <tr>
+            <th style="width:45px;">Foto</th>
+            <th>Usuario</th>
+            <th>Contacto</th>
+            <th style="width:145px;">Acciones</th>
+          </tr>
+        </thead>
+        <tbody>
+    `;
+
+    this.listaPropietarios.forEach(p => {
+      const img = (p.img_perfil && p.img_perfil !== '7pyi.jpg')
+        ? p.img_perfil
+        : 'https://barsi-img.b-cdn.net/regx/lUT1EQ.jpg';
+      const cod = p.cod_usu ? `<span class="label">${p.cod_usu}</span>` : '';
+      const nick = p.sobrenombre ? ` <small class="muted">(${p.sobrenombre})</small>` : '';
+      const cel = p.celular ? `<div><small><i class="icon-phone"></i> ${p.celular}</small></div>` : '';
+      const email = p.email ? `<div><small class="muted">${p.email}</small></div>` : '';
+
+      html += `
+        <tr>
+          <td style="text-align:center;">
+            <img src="${img}" style="width:36px; height:36px; border-radius:50%; object-fit:cover; border:1px solid #ddd;">
+          </td>
+          <td>
+            <div><b>${p.nombres_apellidos || '-'}</b></div>
+            ${cod}${nick}
+          </td>
+          <td>${cel}${email}</td>
+          <td style="text-align:center;">
+            <button type="button" class="btn btn-mini btn-primary btn-login-prop" data-usu-id="${p.usu_id}" data-nombre="${p.nombres_apellidos || ''}">
+              <i class="icon-share-alt icon-white"></i> Ingresar
+            </button>
+            <button type="button" class="btn btn-mini btn-danger btn-quitar-prop" data-id="${p.negxusu_id}" data-nombre="${p.nombres_apellidos || ''}">
+              <i class="icon-trash icon-white"></i>
+            </button>
+          </td>
+        </tr>
+      `;
+    });
+
+    html += `</tbody></table>`;
+    $cont.html(html);
+  },
+  buscarUsuarioPorCodigo(){
+    const cod = ($('#modal_cod_usu').val() || this.propietario.cod_usu || '').trim();
+    if(!cod){
+      return apprise('Ingresa el código del usuario');
+    }
+    this.propietario.cod_usu = cod;
+    this.propietario.usuario = null;
+    $('#modal_card_usuario').hide();
+
+    this.bloquear('Buscando usuario...');
+    axios.post(`${this.apphost}/QQvN/buscarUsuarioCodUsu`, { cod_usu: cod })
+      .then(r=>{
+        if(r.data.status === 'ok' && r.data.usuario){
+          const u = r.data.usuario;
+          this.propietario.usuario = u;
+          const img = (u.img_perfil && u.img_perfil !== '7pyi.jpg')
+            ? u.img_perfil
+            : 'https://barsi-img.b-cdn.net/regx/lUT1EQ.jpg';
+
+          $('#modal_usu_img').attr('src', img);
+          $('#modal_usu_nombre').text(u.nombres_apellidos || '-');
+          $('#modal_usu_sobrenombre').text(u.sobrenombre ? `Usuario: ${u.sobrenombre}` : '');
+          $('#modal_usu_cod').text(u.cod_usu ? `Código: ${u.cod_usu}` : '');
+          $('#modal_usu_cel').text(u.celular ? `Celular: ${u.celular}` : '');
+          $('#modal_usu_email').text(u.email ? `Email: ${u.email}` : '');
+          $('#btn_modal_asignar_usu').data('usu-id', u.usu_id);
           $('#modal_card_usuario').show();
         } else {
           apprise(r.data.msg || 'Usuario no encontrado');
-          $('#modal_card_usuario').hide();
-          foundUsuarioData = null;
         }
       })
-      .catch(() => {
-        apprise('Usuario no encontrado');
-        $('#modal_card_usuario').hide();
-        foundUsuarioData = null;
+      .catch(err=>{
+        const msg = err.response && err.response.data && err.response.data.msg ? err.response.data.msg : 'Usuario no encontrado';
+        apprise(msg);
       })
-      .finally(() => $.unblockUI());
-  });
-
-  // Asignar propietario encontrado
-  $(document).on('click', '#btn_modal_asignar_usu', function() {
-    if (!foundUsuarioData) {
-      apprise('Busca un usuario primero');
-      return;
+      .finally(()=>$.unblockUI());
+  },
+  asignarAdminActual(){
+    if(!this.currentAdminUsuId){
+      return apprise('No se pudo identificar al usuario administrador actual');
     }
-    $.blockUI({ message: 'Asignando propietario...' });
-    axios.post((typeof apphost !== 'undefined' ? apphost : '') + '/negxusu/asignar', {
-      neg_id: currentNegIdForProp,
-      usu_id: foundUsuarioData.usu_id
-    })
-    .then(r => {
-      if (r.data.status === 'ok') {
-        apprise('Propietario asignado');
-        $('#modal_cod_usu').val('');
-        $('#modal_card_usuario').hide();
-        foundUsuarioData = null;
-        
-        // Recargar lista dentro del modal
-        if (typeof appNeg !== 'undefined' && appNeg.listarPropietariosModal) {
-          appNeg.listarPropietariosModal();
-        } else {
-          $('#btn_modal_buscar_usu').trigger('click');
-        }
-      } else {
-        apprise(r.data.msg || 'Error al asignar');
-      }
-    })
-    .finally(() => $.unblockUI());
-  });
 
-  // Asignar usuario actual consumiendo /QQvN/verificarNegocioAdmin antes del mensaje de confirmación
-  $(document).on('click', '#btn_asignar_usuario_actual', function() {
-    if (!currentUserId || !currentNegIdForProp) return;
-
-    $.blockUI({ message: 'Verificando cuenta...' });
-    axios.post((typeof apphost !== 'undefined' ? apphost : '') + '/QQvN/verificarNegocioAdmin')
+    this.bloquear('Verificando si el usuario ya tiene negocio...');
+    axios.post(`${this.apphost}/QQvN/verificarNegocioAdmin`)
       .then(r => {
         $.unblockUI();
-        if (r.data.status === 'ok') {
-          if (r.data.tiene_negocio) {
-            apprise(`Esta cuenta ya administra un negocio (${r.data.negocio_nombre})`);
+        if(r.data.status === 'ok'){
+          this.adminTieneNegocio = !!r.data.tiene_negocio;
+          if(this.adminTieneNegocio){
+            const negNombre = r.data.negocio && r.data.negocio.nombre ? ` (<b>${r.data.negocio.nombre}</b>)` : '';
+            apprise(`El usuario actual ya tiene un negocio asignado${negNombre}. No se puede asignar nuevamente.`);
             return;
           }
-
-          apprise('¿Asignar usuario actual como propietario?', { confirm: true }, ok => {
-            if (!ok) return;
-            $.blockUI({ message: 'Asignando usuario actual...' });
-            axios.post((typeof apphost !== 'undefined' ? apphost : '') + '/negxusu/asignar', {
-              neg_id: currentNegIdForProp,
-              usu_id: currentUserId
-            })
-            .then(resp => {
-              if (resp.data.status === 'ok') {
-                apprise('Usuario asignado correctamente');
-                if (typeof appNeg !== 'undefined' && appNeg.listarPropietariosModal) {
-                  appNeg.listarPropietariosModal();
-                }
-              } else {
-                apprise(resp.data.msg || 'Error al asignar usuario');
-              }
-            })
-            .catch(() => {
-              apprise('Error al conectar con el servidor');
-            })
-            .finally(() => $.unblockUI());
-          });
+          this.asignarPropietario(this.currentAdminUsuId);
         } else {
-          apprise('Error al verificar negocio de la cuenta');
+          apprise(r.data.msg || 'No se pudo verificar si el usuario tiene negocio');
         }
       })
-      .catch(() => {
+      .catch(err => {
         $.unblockUI();
-        apprise('Error al conectar con el servidor');
+        console.error('Error al verificar negocio del administrador:', err);
+        const msg = err.response && err.response.data && err.response.data.msg
+          ? err.response.data.msg
+          : 'Error al verificar si el usuario actual tiene negocio';
+        apprise(msg);
       });
-  });
-
-  // Eliminar asignación de propietario actual con apprise de confirmación
-  $(document).on('click', '.btn-eliminar-prop', function() {
-    const btn = $(this);
-    const negxusu_id = btn.data('negxusuid');
-    apprise('¿Eliminar asignación?', { confirm: true }, ok => {
-      if (!ok) return;
-      $.blockUI({ message: 'Eliminando asignación...' });
-      axios.post((typeof apphost !== 'undefined' ? apphost : '') + '/QQvN/neg/propietario/eliminar', { negxusu_id: negxusu_id })
-        .then(() => {
-          apprise('Asignación eliminada');
-          btn.closest('.well').fadeOut(300, function() { 
-            $(this).remove(); 
-            // Recargar lista para actualizar estado del botón "Asignar usuario actual"
-            if (typeof appNeg !== 'undefined' && appNeg.listarPropietariosModal) {
-              appNeg.listarPropietariosModal();
-            }
-          });
-        })
-        .finally(() => $.unblockUI());
-    });
-  });
-
-  // Iniciar sesión como este usuario (propietario)
-  $(document).on('click', '.btn-iniciar-sesion-prop', function() {
-    const usu_id = $(this).data('usuid');
-    apprise('¿Iniciar sesión como este usuario?', { confirm: true }, async (r) => {
-      if(!r) return;
-      
-      const host = (typeof apphost !== 'undefined' ? apphost : '');
-      
-      if (typeof $.blockUI === 'function') {
-        $.blockUI({ message: 'Iniciando sesión...' });
-      }
-      
-      try {
-        const res = await axios.post(host + '/YfrW/loginNeg', { usu_id: usu_id });
-        
-        if (typeof $.unblockUI === 'function') {
-          $.unblockUI();
-        }
-        
-        if (res.data.res === 'ok'){
-          window.location.href = host + '/admin/dash';
+  },
+  asignarPropietario(usu_id){
+    const uid = parseInt(usu_id, 10);
+    if(!uid || !this.negProp.neg_id){
+      return apprise('Datos inválidos para asignar propietario');
+    }
+    this.bloquear('Asignando propietario...');
+    axios.post(`${this.apphost}/negxusu/asignar`, {
+      neg_id: this.negProp.neg_id,
+      usu_id: uid
+    })
+      .then(r=>{
+        if(r.data.status === 'ok'){
+          apprise('Propietario asignado correctamente');
+          this.propietario = { cod_usu: '', usuario: null };
+          $('#modal_cod_usu').val('');
+          $('#modal_card_usuario').hide();
+          this.cargarPropietariosNeg();
+          this.listarNeg();
         } else {
-          apprise(res.data.msg || 'No se pudo iniciar sesión');
+          apprise(r.data.msg || 'No se pudo asignar el propietario');
         }
-      } catch (error) {
-        if (typeof $.unblockUI === 'function') {
-          $.unblockUI();
-        }
-        apprise('Error al conectar con el servidor');
-      }
+      })
+      .catch(err=>{
+        const msg = err.response && err.response.data && err.response.data.msg ? err.response.data.msg : 'Error al asignar propietario';
+        apprise(msg);
+      })
+      .finally(()=>$.unblockUI());
+  },
+  eliminarPropietarioNeg(p){
+    apprise(`¿Quitar a <b>${p.nombres_apellidos}</b> como propietario de este negocio?`, { confirm: true }, ok=>{
+      if(!ok) return;
+      this.bloquear('Eliminando asignación...');
+      axios.post(`${this.apphost}/QQvN/neg/propietario/eliminar`, { negxusu_id: p.negxusu_id })
+        .then(r=>{
+          if(r.data.status === 'ok'){
+            apprise('Propietario removido');
+            this.cargarPropietariosNeg();
+            this.listarNeg();
+          } else {
+            apprise(r.data.msg || 'Error al quitar propietario');
+          }
+        })
+        .catch(()=>{ apprise('Error al quitar propietario'); })
+        .finally(()=>$.unblockUI());
     });
-  });
-});
+  },
+  loginComoPropietario(p){
+    apprise(`¿Ingresar al panel del negocio como <b>${p.nombres_apellidos}</b>?`, { confirm: true }, ok=>{
+      if(!ok) return;
+      this.bloquear('Iniciando sesión...');
+      axios.post(`${this.apphost}/YfrW/loginNeg`, {
+        neg_id: this.negProp.neg_id,
+        usu_id: p.usu_id
+      })
+        .then(r=>{
+          if(r.data && (r.data.res === 'ok' || r.data.status === 'ok')){
+            window.location.href = `${this.apphost}/admin/dash`;
+          } else {
+            apprise(r.data.msg || 'No se pudo iniciar sesión');
+          }
+        })
+        .catch(err=>{
+          const msg = err.response && err.response.data && err.response.data.msg ? err.response.data.msg : 'Error al iniciar sesión como propietario';
+          apprise(msg);
+        })
+        .finally(()=>$.unblockUI());
+    });
+  }
+};

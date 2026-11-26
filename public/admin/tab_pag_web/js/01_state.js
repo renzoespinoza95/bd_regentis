@@ -11,15 +11,13 @@ const pagWebState = {
   catSeleccionada: null,
   subcatSeleccionada: null,
 
-  // Filtro de categoría en el panel izquierdo del modal de subcategorías
-  catModalSubcatFiltro: null,
-
   // Entidad cuyas imágenes se están viendo en el modal Lista de Imágenes: 'item' | 'cat' | 'subcat'
   entidadActual: 'item',
 
   videoFormEditar: {
     pag_item_vid_id: null,
-    titulo: ''
+    titulo: '',
+    clave_txt: ''
   },
   items: [],
   urlImagenPegar: '',
@@ -56,9 +54,9 @@ const pagWebState = {
   },
   videoForm: {
     titulo: '',
-    codigo: ''
+    codigo: '',
+    clave_txt: ''
   },
-  dtCat: null,
   subcatForm: {
     subcat_pag_web_id: null,
     titulo: '',
@@ -71,7 +69,6 @@ const pagWebState = {
   },
   imagenes: [],
   videos: [],
-  dtSubcat: null,
   dt: null,
   preview: null,
   itemActual: 0,

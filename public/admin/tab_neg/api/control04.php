@@ -275,3 +275,115 @@ Flight::route('POST /WEwr/catmercado/visible', function(){
         Flight::json(['status'=>'error', 'msg'=>$e->getMessage()],500);
     }
 });
+
+// ================================================================
+// CRUD MAESTRO DE RUBROS (reg_rubro)
+// ================================================================
+
+Flight::route('GET /WEwr/rubro/listar', function(){
+    autentificar_administrador();
+    try{
+        DB::query("SET NAMES 'utf8mb4'");
+        $rows = DB::query("
+            SELECT rubro_id, nombre, icono, orden, is_activo, fecha_creacion
+            FROM reg_rubro
+            WHERE borrado_el IS NULL
+            ORDER BY orden ASC, rubro_id DESC
+        ");
+        Flight::json(['status'=>'ok', 'data'=>$rows]);
+    }catch(Exception $e){
+        Flight::json(['status'=>'error', 'msg'=>$e->getMessage()],500);
+    }
+});
+
+Flight::route('POST /WEwr/rubro/crear', function(){
+    autentificar_administrador();
+    try{
+        DB::query("SET NAMES 'utf8mb4'");
+        $data = Flight::request()->data->getData();
+        $nombre = trim($data['nombre'] ?? '');
+        $icono = trim($data['icono'] ?? '');
+        $orden = intval($data['orden'] ?? 0);
+        $is_activo = intval($data['is_activo'] ?? 1);
+
+        if($nombre === ''){ Flight::json(['status'=>'error', 'msg'=>'Nombre requerido'],400); return; }
+        if($is_activo !== 0 && $is_activo !== 1){ $is_activo = 1; }
+
+        DB::insert('reg_rubro', [
+            'nombre' => $nombre,
+            'icono' => ($icono === '' ? null : $icono),
+            'orden' => $orden,
+            'is_activo' => $is_activo,
+            'fecha_creacion' => date('Y-m-d H:i:s')
+        ]);
+        Flight::json(['status'=>'ok', 'rubro_id'=>DB::insertId()]);
+    }catch(Exception $e){
+        Flight::json(['status'=>'error', 'msg'=>$e->getMessage()],500);
+    }
+});
+
+Flight::route('POST /WEwr/rubro/editar', function(){
+    autentificar_administrador();
+    try{
+        DB::query("SET NAMES 'utf8mb4'");
+        $data = Flight::request()->data->getData();
+        $rubro_id = intval($data['rubro_id'] ?? 0);
+        $nombre = trim($data['nombre'] ?? '');
+        $icono = trim($data['icono'] ?? '');
+        $orden = intval($data['orden'] ?? 0);
+        $is_activo = intval($data['is_activo'] ?? 1);
+
+        if($rubro_id <= 0){ Flight::json(['status'=>'error', 'msg'=>'rubro_id inválido'],400); return; }
+        if($nombre === ''){ Flight::json(['status'=>'error', 'msg'=>'Nombre requerido'],400); return; }
+        if($is_activo !== 0 && $is_activo !== 1){ $is_activo = 1; }
+
+        $existe = DB::queryFirstRow("SELECT rubro_id FROM reg_rubro WHERE rubro_id=%i AND borrado_el IS NULL", $rubro_id);
+        if(!$existe){ Flight::json(['status'=>'error', 'msg'=>'Rubro no existe'],404); return; }
+
+        DB::update('reg_rubro', [
+            'nombre' => $nombre,
+            'icono' => ($icono === '' ? null : $icono),
+            'orden' => $orden,
+            'is_activo' => $is_activo
+        ], "rubro_id=%i", $rubro_id);
+        Flight::json(['status'=>'ok']);
+    }catch(Exception $e){
+        Flight::json(['status'=>'error', 'msg'=>$e->getMessage()],500);
+    }
+});
+
+Flight::route('POST /WEwr/rubro/eliminar', function(){
+    autentificar_administrador();
+    try{
+        DB::query("SET NAMES 'utf8mb4'");
+        $data = Flight::request()->data->getData();
+        $rubro_id = intval($data['rubro_id'] ?? 0);
+        if($rubro_id <= 0){ Flight::json(['status'=>'error', 'msg'=>'rubro_id inválido'],400); return; }
+
+        DB::update('reg_rubro', [
+            'borrado_el' => date('Y-m-d H:i:s'),
+            'is_activo' => 0
+        ], "rubro_id=%i", $rubro_id);
+        Flight::json(['status'=>'ok']);
+    }catch(Exception $e){
+        Flight::json(['status'=>'error', 'msg'=>$e->getMessage()],500);
+    }
+});
+
+Flight::route('POST /WEwr/rubro/activo', function(){
+    autentificar_administrador();
+    try{
+        DB::query("SET NAMES 'utf8mb4'");
+        $data = Flight::request()->data->getData();
+        $rubro_id = intval($data['rubro_id'] ?? 0);
+        $is_activo = intval($data['is_activo'] ?? -1);
+
+        if($rubro_id <= 0){ Flight::json(['status'=>'error', 'msg'=>'rubro_id inválido'],400); return; }
+        if($is_activo !== 0 && $is_activo !== 1){ Flight::json(['status'=>'error', 'msg'=>'is_activo inválido'],400); return; }
+
+        DB::update('reg_rubro', ['is_activo'=>$is_activo], "rubro_id=%i", $rubro_id);
+        Flight::json(['status'=>'ok']);
+    }catch(Exception $e){
+        Flight::json(['status'=>'error', 'msg'=>$e->getMessage()],500);
+    }
+});

@@ -66,11 +66,12 @@ const productosMethods = {
 
       self.dt = $('#tablaProduct').DataTable({
         dom: 'frtip',
-        order: [[1, 'desc']],
+        order: [],
         columnDefs: [{ orderable: false, targets: [0, 5] }],
         // Los productos con is_visible = 0 se ven en gris y cursiva
         createdRow: function(row, data){
-          const p = self.productos.find(x => x.product_id == data[1]);
+          const match = String(data[0] || '').match(/data-id="(\d+)"/);
+          const p = match ? self.productos.find(x => x.product_id == match[1]) : null;
           if (p && Number(p.is_visible) === 0) {
             $(row).addClass('fila-inactiva');
           }
@@ -143,6 +144,49 @@ const productosMethods = {
             </div>
         `;
 
+        // Ubicación jerárquica: Categoría(s) (pos_category) y Subcategoría (pos_subcategoria)
+        const subObj = p.subcategoria_id
+          ? self.subcategorias.find(s => Number(s.subcategoria_id) === Number(p.subcategoria_id))
+          : null;
+
+        let catNombres = [];
+        if (Array.isArray(p.categories) && p.categories.length > 0) {
+          catNombres = p.categories.map(c => {
+            const catFull = self.categorias.find(x => Number(x.category_id) === Number(c.category_id));
+            return (catFull && catFull.descripcion) ? catFull.descripcion : c.descripcion;
+          }).filter(Boolean);
+        } else if (subObj) {
+          const catPadre = self.categorias.find(x => Number(x.category_id) === Number(subObj.category_id));
+          if (catPadre && catPadre.descripcion) {
+            catNombres = [catPadre.descripcion];
+          }
+        }
+
+        const catsBadgesHtml = catNombres.length > 0
+          ? catNombres.map(nombreCat => `
+              <span class="badge badge-info" title="Categoría (pos_category)" style="font-size: 11px; padding: 3px 7px; white-space: nowrap;">
+                📁 ${self.escaparHtml(nombreCat)}
+              </span>
+            `).join('')
+          : `<span class="badge" title="Sin categoría (pos_category)" style="font-size: 11px; padding: 3px 7px; white-space: nowrap; opacity: 0.65;">
+               📁 Sin categoría
+             </span>`;
+
+        const subBadgeHtml = subObj
+          ? `<span class="badge badge-success" title="Subcategoría (pos_subcategoria)" style="font-size: 11px; padding: 3px 7px; white-space: nowrap;">
+               📂 ${self.escaparHtml(subObj.nombre)}
+             </span>`
+          : `<span class="badge" title="Sin subcategoría (pos_subcategoria)" style="font-size: 11px; padding: 3px 7px; white-space: nowrap; opacity: 0.65;">
+               📂 Sin subcategoría
+             </span>`;
+
+        const ubicacionHtml = `
+          <div style="display: flex; flex-direction: column; gap: 4px; align-items: flex-start;">
+            ${catsBadgesHtml}
+            ${subBadgeHtml}
+          </div>
+        `;
+
         const visibleHtml = `
           <div style="text-align:center;">
             <input type="checkbox" class="chk-visible" data-id="${p.product_id}" title="Visible" ${Number(p.is_visible) === 1 ? 'checked' : ''}>
@@ -167,7 +211,7 @@ const productosMethods = {
 
         self.dt.row.add([
           actions,
-          p.product_id,
+          ubicacionHtml,
           nombreConFotos,
           'S/ ' + parseFloat(p.price).toFixed(2),
           p.stock,

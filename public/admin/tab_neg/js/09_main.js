@@ -14,6 +14,7 @@ const appNeg = new Vue({
   mounted() {
     this.listarNeg();
     this.cargarRubros();
+    this.cargarMercados();
   },
   watch: {
     'nuevoPago.motivo': function(){

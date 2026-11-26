@@ -3,6 +3,106 @@
 //    Acepta el formato de json_plantilla (web / pos / sliders).
 //    Es una sincronización aditiva: crea lo que no existe y actualiza lo que ya existe
 //    (los valores null del JSON no pisan datos guardados). Todo ocurre en una transacción.
+//
+//    clave_txt en tablas hijas: imágenes web, vídeos web, imágenes POS, sliders y
+//    subcategorías POS se identifican primero por clave_txt y, si no se encuentran,
+//    por el criterio anterior (url_img / codigo_web / img / titulo_superior / nombre).
+//    Si el registro existe se actualiza (incluida la URL, el código o el nombre) y su
+//    clave_txt se alinea con la del JSON. Si no existe se crea, y si el JSON no trae
+//    clave_txt se genera una de 6 caracteres (a-z, 0-9).
+
+// ---------------------------------------------------------------------------
+// Utilidades de clave_txt para las tablas hijas
+// ---------------------------------------------------------------------------
+
+// Tabla permitida => [columna de alcance, clave primaria]
+function imp_cfg_clave($tabla){
+    $cfg = array(
+        'reg_pag_item_img'  => array('item_pag_web_id', 'pag_item_img_id'),
+        'reg_pag_item_vid'  => array('item_pag_web_id', 'pag_item_vid_id'),
+        'pos_product_image' => array('product_id',      'product_image_id'),
+        'reg_slider'        => array('neg_id',          'slider_id'),
+        'pos_subcategoria'  => array('category_id',     'subcategoria_id'),
+    );
+    if (!isset($cfg[$tabla])) {
+        throw new Exception('Tabla no permitida para clave_txt: ' . $tabla);
+    }
+    return $cfg[$tabla];
+}
+
+// true si NINGÚN otro registro del mismo alcance usa esa clave
+function imp_clave_disponible($tabla, $alcance, $clave, $excluirId){
+    list($col, $pk) = imp_cfg_clave($tabla);
+    $n = DB::queryFirstField(
+        "SELECT COUNT(*) FROM `$tabla` WHERE `$col` = %i AND clave_txt = %s AND `$pk` <> %i",
+        $alcance, $clave, (int)$excluirId
+    );
+    return ((int)$n === 0);
+}
+
+// Genera una clave de 6 caracteres (a-z, 0-9) libre dentro del alcance
+function imp_generar_clave($tabla, $alcance){
+    $chars = 'abcdefghijklmnopqrstuvwxyz0123456789';
+    for ($i = 0; $i < 50; $i++) {
+        $c = '';
+        for ($j = 0; $j < 6; $j++) {
+            $c .= $chars[random_int(0, 35)];
+        }
+        if (imp_clave_disponible($tabla, $alcance, $c, 0)) {
+            return $c;
+        }
+    }
+    throw new Exception('No se pudo generar una clave_txt única en ' . $tabla);
+}
+
+// Busca un registro: primero por clave_txt y luego por el criterio de respaldo
+function imp_buscar($tabla, $alcance, $claveJson, $campoRespaldo, $valorRespaldo){
+    list($col, $pk) = imp_cfg_clave($tabla);
+    $row = null;
+    if (!imp_vacio($claveJson)) {
+        $row = DB::queryFirstRow(
+            "SELECT * FROM `$tabla` WHERE `$col` = %i AND clave_txt = %s LIMIT 1",
+            $alcance, $claveJson
+        );
+    }
+    if (!$row && !imp_vacio($valorRespaldo)) {
+        $row = DB::queryFirstRow(
+            "SELECT * FROM `$tabla` WHERE `$col` = %i AND `$campoRespaldo` = %s LIMIT 1",
+            $alcance, $valorRespaldo
+        );
+    }
+    return $row;
+}
+
+// Clave que debe guardarse en un registro EXISTENTE (null = no tocar la clave)
+//  - JSON trae clave distinta y libre  -> se alinea con la del JSON
+//  - JSON sin clave y el registro sin clave -> se genera una nueva
+function imp_clave_para_actualizar($tabla, $alcance, $claveJson, $row){
+    list($col, $pk) = imp_cfg_clave($tabla);
+    $claveActual = isset($row['clave_txt']) ? (string)$row['clave_txt'] : '';
+
+    if (imp_vacio($claveJson)) {
+        return ($claveActual === '') ? imp_generar_clave($tabla, $alcance) : null;
+    }
+    if (strcasecmp($claveActual, $claveJson) === 0) {
+        return null;
+    }
+    if (imp_clave_disponible($tabla, $alcance, $claveJson, $row[$pk])) {
+        return $claveJson;
+    }
+    return null;
+}
+
+// Clave para un registro NUEVO (la del JSON si la trae; si no, una generada)
+function imp_clave_nueva($tabla, $alcance, $claveJson){
+    if (!imp_vacio($claveJson)) {
+        return $claveJson;
+    }
+    return imp_generar_clave($tabla, $alcance);
+}
+
+// ---------------------------------------------------------------------------
+
 Flight::route('POST /xoxo/arbol_contenido/importar', function(){
     $transaccion = false;
     try {
@@ -167,20 +267,29 @@ Flight::route('POST /xoxo/arbol_contenido/importar', function(){
                                     $cnt('web_items_nuevos');
                                 }
 
-                                // ---------- Imágenes del ítem ----------
+                                // ---------- Imágenes del ítem (clave_txt, respaldo url_img) ----------
                                 if (isset($itemJson['imagenes']) && is_array($itemJson['imagenes'])) {
                                     foreach ($itemJson['imagenes'] as $imgJson) {
                                         $urlImg = $imgJson['url_img'] ?? '';
                                         if (empty($urlImg)) continue;
+                                        $claveImg = trim((string)($imgJson['clave_txt'] ?? ''));
 
-                                        $imgDb = DB::queryFirstRow("SELECT * FROM reg_pag_item_img WHERE item_pag_web_id = %i AND url_img = %s", $itemId, $urlImg);
+                                        $imgDb = imp_buscar('reg_pag_item_img', $itemId, $claveImg, 'url_img', $urlImg);
                                         if ($imgDb) {
-                                            DB::update('reg_pag_item_img', [
+                                            $upImg = [
+                                                'url_img' => $urlImg,
                                                 'is_visible' => $imgJson['is_visible'] ?? 1,
                                                 'orden' => $imgJson['orden'] ?? 0
-                                            ], "pag_item_img_id = %i", $imgDb['pag_item_img_id']);
+                                            ];
+                                            $nuevaClave = imp_clave_para_actualizar('reg_pag_item_img', $itemId, $claveImg, $imgDb);
+                                            if ($nuevaClave !== null) {
+                                                $upImg['clave_txt'] = $nuevaClave;
+                                            }
+                                            DB::update('reg_pag_item_img', $upImg, "pag_item_img_id = %i", $imgDb['pag_item_img_id']);
+                                            $cnt('web_imagenes_actualizadas');
                                         } else {
                                             DB::insert('reg_pag_item_img', [
+                                                'clave_txt' => imp_clave_nueva('reg_pag_item_img', $itemId, $claveImg),
                                                 'item_pag_web_id' => $itemId,
                                                 'url_img' => $urlImg,
                                                 'is_visible' => $imgJson['is_visible'] ?? 1,
@@ -191,22 +300,31 @@ Flight::route('POST /xoxo/arbol_contenido/importar', function(){
                                     }
                                 }
 
-                                // ---------- Vídeos del ítem ----------
+                                // ---------- Vídeos del ítem (clave_txt, respaldo codigo_web) ----------
                                 if (isset($itemJson['videos']) && is_array($itemJson['videos'])) {
                                     foreach ($itemJson['videos'] as $vidJson) {
                                         $codigoWeb = $vidJson['codigo_web'] ?? '';
                                         if (empty($codigoWeb)) continue;
+                                        $claveVid = trim((string)($vidJson['clave_txt'] ?? ''));
 
-                                        $vidDb = DB::queryFirstRow("SELECT * FROM reg_pag_item_vid WHERE item_pag_web_id = %i AND codigo_web = %s", $itemId, $codigoWeb);
+                                        $vidDb = imp_buscar('reg_pag_item_vid', $itemId, $claveVid, 'codigo_web', $codigoWeb);
                                         if ($vidDb) {
-                                            DB::update('reg_pag_item_vid', [
+                                            $upVid = [
                                                 'titulo' => $vidJson['titulo'] ?? '',
+                                                'codigo_web' => $codigoWeb,
                                                 'is_visible' => $vidJson['is_visible'] ?? 1,
                                                 'orden' => $vidJson['orden'] ?? 0,
                                                 'url_img' => $vidJson['url_img'] ?? null
-                                            ], "pag_item_vid_id = %i", $vidDb['pag_item_vid_id']);
+                                            ];
+                                            $nuevaClave = imp_clave_para_actualizar('reg_pag_item_vid', $itemId, $claveVid, $vidDb);
+                                            if ($nuevaClave !== null) {
+                                                $upVid['clave_txt'] = $nuevaClave;
+                                            }
+                                            DB::update('reg_pag_item_vid', $upVid, "pag_item_vid_id = %i", $vidDb['pag_item_vid_id']);
+                                            $cnt('web_videos_actualizados');
                                         } else {
                                             DB::insert('reg_pag_item_vid', [
+                                                'clave_txt' => imp_clave_nueva('reg_pag_item_vid', $itemId, $claveVid),
                                                 'item_pag_web_id' => $itemId,
                                                 'titulo' => $vidJson['titulo'] ?? '',
                                                 'codigo_web' => $codigoWeb,
@@ -230,6 +348,8 @@ Flight::route('POST /xoxo/arbol_contenido/importar', function(){
         // =====================================================================
         // Los subcategoria_id del JSON no coinciden con los de la BD: se guarda la equivalencia
         $mapaSubcat = [];
+        // Equivalencia por clave_txt de la subcategoría: [category_id][clave en minúsculas] => subcategoria_id real
+        $mapaSubcatClave = [];
 
         if (isset($contenido['pos']) && is_array($contenido['pos'])) {
             foreach ($contenido['pos'] as $pcatJson) {
@@ -263,33 +383,49 @@ Flight::route('POST /xoxo/arbol_contenido/importar', function(){
                     $cnt('pos_categorias_nuevas');
                 }
 
-                // ---------- Subcategorías POS (pos_subcategoria) ----------
+                // ---------- Subcategorías POS (pos_subcategoria; clave_txt, respaldo nombre) ----------
                 if (isset($pcatJson['subcategorias']) && is_array($pcatJson['subcategorias'])) {
                     foreach ($pcatJson['subcategorias'] as $spJson) {
                         $nombreSub = $spJson['nombre'] ?? '';
-                        if (empty($nombreSub)) continue;
+                        $claveSub = trim((string)($spJson['clave_txt'] ?? ''));
+                        if (empty($nombreSub) && $claveSub === '') continue;
 
-                        $spDb = DB::queryFirstRow("SELECT * FROM pos_subcategoria WHERE category_id = %i AND nombre = %s", $pcatId, $nombreSub);
-                        $camposSp = imp_campos($spJson, ['is_activo', 'orden']);
+                        $spDb = imp_buscar('pos_subcategoria', $pcatId, $claveSub, 'nombre', $nombreSub);
+                        $camposSp = imp_campos($spJson, ['nombre', 'is_activo', 'orden']);
 
                         if ($spDb) {
+                            $nuevaClave = imp_clave_para_actualizar('pos_subcategoria', $pcatId, $claveSub, $spDb);
+                            if ($nuevaClave !== null) {
+                                $camposSp['clave_txt'] = $nuevaClave;
+                            }
                             $camposSp['borrado_el'] = null;
                             DB::update('pos_subcategoria', $camposSp, "subcategoria_id = %i", $spDb['subcategoria_id']);
                             $spId = $spDb['subcategoria_id'];
+                            $claveFinalSub = $nuevaClave !== null ? $nuevaClave : ($spDb['clave_txt'] ?? '');
                             $cnt('pos_subcategorias_actualizadas');
                         } else {
+                            if (empty($nombreSub)) continue; // no se crea una subcategoría sin nombre
                             $camposSp['category_id'] = $pcatId;
                             $camposSp['nombre'] = $nombreSub;
+                            $camposSp['clave_txt'] = imp_clave_nueva('pos_subcategoria', $pcatId, $claveSub);
                             if (!isset($camposSp['is_activo'])) {
                                 $camposSp['is_activo'] = 1;
                             }
                             DB::insert('pos_subcategoria', $camposSp);
                             $spId = DB::insertId();
+                            $claveFinalSub = $camposSp['clave_txt'];
                             $cnt('pos_subcategorias_nuevas');
                         }
 
                         if (isset($spJson['subcategoria_id'])) {
                             $mapaSubcat[$spJson['subcategoria_id']] = $spId;
+                        }
+                        // Los productos del JSON referencian la clave de ORIGEN (la del JSON)
+                        if ($claveSub !== '') {
+                            $mapaSubcatClave[$pcatId][strtolower($claveSub)] = $spId;
+                        }
+                        if (!imp_vacio($claveFinalSub)) {
+                            $mapaSubcatClave[$pcatId][strtolower($claveFinalSub)] = $spId;
                         }
                     }
                 }
@@ -325,8 +461,26 @@ Flight::route('POST /xoxo/arbol_contenido/importar', function(){
                             }
                         }
 
-                        // subcategoria_id del JSON -> id real en pos_subcategoria
-                        if (array_key_exists('subcategoria_id', $prodJson)) {
+                        // Subcategoría del producto:
+                        //  1) por subcategoria_clave_txt (funciona con el JSON limpio)
+                        //  2) por subcategoria_id del JSON (formato antiguo)
+                        $subClaveProd = trim((string)($prodJson['subcategoria_clave_txt'] ?? ''));
+                        if ($subClaveProd !== '') {
+                            $spIdProd = $mapaSubcatClave[$pcatId][strtolower($subClaveProd)] ?? null;
+                            if (!$spIdProd) {
+                                $spFila = DB::queryFirstRow(
+                                    "SELECT subcategoria_id FROM pos_subcategoria WHERE category_id = %i AND clave_txt = %s AND borrado_el IS NULL LIMIT 1",
+                                    $pcatId, $subClaveProd
+                                );
+                                if ($spFila) {
+                                    $spIdProd = (int)$spFila['subcategoria_id'];
+                                }
+                            }
+                            // Si la clave no se encuentra, no se toca la subcategoría actual
+                            if ($spIdProd) {
+                                $camposProd['subcategoria_id'] = $spIdProd;
+                            }
+                        } else if (array_key_exists('subcategoria_id', $prodJson)) {
                             $sj = $prodJson['subcategoria_id'];
                             $camposProd['subcategoria_id'] = ($sj !== null && isset($mapaSubcat[$sj])) ? $mapaSubcat[$sj] : null;
                         }
@@ -378,21 +532,30 @@ Flight::route('POST /xoxo/arbol_contenido/importar', function(){
                             ], "category_id = %i AND product_id = %i", $pcatId, $prodId);
                         }
 
-                        // ---------- Imágenes del producto (pos_product_image) ----------
+                        // ---------- Imágenes del producto (pos_product_image; clave_txt, respaldo img) ----------
                         if (isset($prodJson['imagenes']) && is_array($prodJson['imagenes'])) {
                             foreach ($prodJson['imagenes'] as $pimJson) {
                                 $urlPim = $pimJson['img'] ?? '';
                                 if (empty($urlPim)) continue;
+                                $clavePim = trim((string)($pimJson['clave_txt'] ?? ''));
 
-                                $pimDb = DB::queryFirstRow("SELECT * FROM pos_product_image WHERE product_id = %i AND img = %s", $prodId, $urlPim);
+                                $pimDb = imp_buscar('pos_product_image', $prodId, $clavePim, 'img', $urlPim);
                                 if ($pimDb) {
-                                    DB::update('pos_product_image', [
+                                    $upPim = [
+                                        'img' => $urlPim,
                                         'orden' => $pimJson['orden'] ?? 0,
                                         'is_visible' => $pimJson['is_visible'] ?? 1,
                                         'borrado_el' => null
-                                    ], "product_image_id = %i", $pimDb['product_image_id']);
+                                    ];
+                                    $nuevaClave = imp_clave_para_actualizar('pos_product_image', $prodId, $clavePim, $pimDb);
+                                    if ($nuevaClave !== null) {
+                                        $upPim['clave_txt'] = $nuevaClave;
+                                    }
+                                    DB::update('pos_product_image', $upPim, "product_image_id = %i", $pimDb['product_image_id']);
+                                    $cnt('pos_imagenes_actualizadas');
                                 } else {
                                     DB::insert('pos_product_image', [
+                                        'clave_txt' => imp_clave_nueva('pos_product_image', $prodId, $clavePim),
                                         'product_id' => $prodId,
                                         'cod_producto' => $codFinal,
                                         'img' => $urlPim,
@@ -409,34 +572,41 @@ Flight::route('POST /xoxo/arbol_contenido/importar', function(){
         }
 
         // =====================================================================
-        // SLIDERS (reg_slider)
+        // SLIDERS (reg_slider; clave_txt, respaldo titulo_superior)
         // =====================================================================
         if (isset($contenido['sliders']) && is_array($contenido['sliders'])) {
             foreach ($contenido['sliders'] as $sliderJson) {
                 $tituloSup = $sliderJson['titulo_superior'] ?? '';
+                $claveSl = trim((string)($sliderJson['clave_txt'] ?? ''));
                 $grupo = $sliderJson['grupo'] ?? null;
                 // grupo es un ENUM A-Z: cualquier otro valor se guarda como NULL
                 if (!is_string($grupo) || !preg_match('/^[A-Z]$/', $grupo)) {
                     $grupo = null;
                 }
 
-                $sliderDb = null;
-                if (!empty($tituloSup)) {
-                    $sliderDb = DB::queryFirstRow("SELECT * FROM reg_slider WHERE neg_id = %i AND titulo_superior = %s", $neg_id, $tituloSup);
-                }
+                $sliderDb = imp_buscar('reg_slider', $neg_id, $claveSl, 'titulo_superior', $tituloSup);
 
                 if ($sliderDb) {
-                    DB::update('reg_slider', [
+                    $upSl = [
                         'img' => $sliderJson['img'] ?? '',
                         'orden' => $sliderJson['orden'] ?? 0,
                         'is_visible' => $sliderJson['is_visible'] ?? 1,
                         'fecha_fin' => $sliderJson['fecha_fin'] ?? null,
                         'descripcion' => $sliderJson['descripcion'] ?? '',
                         'grupo' => $grupo
-                    ], "slider_id = %i", $sliderDb['slider_id']);
+                    ];
+                    if (!imp_vacio($tituloSup)) {
+                        $upSl['titulo_superior'] = $tituloSup;
+                    }
+                    $nuevaClave = imp_clave_para_actualizar('reg_slider', $neg_id, $claveSl, $sliderDb);
+                    if ($nuevaClave !== null) {
+                        $upSl['clave_txt'] = $nuevaClave;
+                    }
+                    DB::update('reg_slider', $upSl, "slider_id = %i", $sliderDb['slider_id']);
                     $cnt('sliders_actualizados');
                 } else {
                     DB::insert('reg_slider', [
+                        'clave_txt' => imp_clave_nueva('reg_slider', $neg_id, $claveSl),
                         'titulo_superior' => $tituloSup,
                         'img' => $sliderJson['img'] ?? '',
                         'orden' => $sliderJson['orden'] ?? 0,

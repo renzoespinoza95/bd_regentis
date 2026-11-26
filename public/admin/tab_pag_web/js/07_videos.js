@@ -11,7 +11,7 @@ const videoMethods = {
   },
 
   abrirSubirVideo() {
-    this.videoForm = { titulo: '', codigo: '' };
+    this.videoForm = { titulo: '', codigo: '', clave_txt: '' };
     $('#previewVideo').html('');
     $('#modalVideos').modal('hide');
     setTimeout(() => {
@@ -27,6 +27,7 @@ const videoMethods = {
     axios.post(`${this.apphost}/xoxo/reg_vid/crear`, {
       titulo: this.videoForm.titulo,
       codigo: this.videoForm.codigo,
+      clave_txt: this.videoForm.clave_txt,
       item: this.itemActual
     })
     .then(() => {
@@ -39,7 +40,8 @@ const videoMethods = {
   editarVideo(v) {
     this.videoFormEditar = {
       pag_item_vid_id: v.pag_item_vid_id,
-      titulo: v.titulo
+      titulo: v.titulo,
+      clave_txt: v.clave_txt || ''
     };
     $('#modalVideos').modal('hide');
     setTimeout(() => {
@@ -55,7 +57,8 @@ const videoMethods = {
     bloquearUI('Guardando edición...');
     axios.post(`${this.apphost}/xoxo/reg_vid/editar`, {
       id: this.videoFormEditar.pag_item_vid_id,
-      titulo: this.videoFormEditar.titulo
+      titulo: this.videoFormEditar.titulo,
+      clave_txt: this.videoFormEditar.clave_txt
     })
     .then(() => {
       $('#modalEditarVideo').modal('hide');

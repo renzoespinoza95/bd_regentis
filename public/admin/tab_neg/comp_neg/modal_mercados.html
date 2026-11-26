@@ -1,126 +1,144 @@
+<!-- Modal Mercados -->
 <div id="modalMercados" class="modal hide fade fullscreen" tabindex="-1">
   <div class="modal-header">
     <button type="button" class="close" data-dismiss="modal">×</button>
     <h3>Mercados</h3>
   </div>
   <div class="modal-body">
-    <table id="tablaMercados" class="table table-bordered table-condensed">
+    <table id="tablaMercados" class="table table-striped table-bordered table-condensed" style="width:100%">
       <thead>
         <tr>
+          <th style="width: 45px;"></th>
           <th>ID</th>
           <th>Nombre</th>
           <th>Categoría</th>
           <th>Dirección</th>
+          <th>Logo</th>
           <th>Activo</th>
-          <th>Acciones</th>
         </tr>
       </thead>
       <tbody></tbody>
     </table>
   </div>
-  <div class="modal-footer">
-    <button class="btn btn-success" @click="abrirModalCrearMercadoDesdeLista">
-      <i class="icon-plus icon-white"></i> Agregar
-    </button>
+  <div class="modal-footer" style="display: flex; justify-content: flex-start; align-items: center; gap: 6px; text-align: left !important;">
+    <button class="btn btn-success" @click="abrirModalCrearMercado"><i class="icon-plus icon-white"></i> Nuevo Mercado</button>
+    <button class="btn btn-info" @click="abrirModalCategoriasMercado"><i class="icon-tags icon-white"></i> Categorías de mercado</button>
     <button class="btn" data-dismiss="modal">Cerrar</button>
   </div>
 </div>
 
-<div id="modalCrearMercado" class="modal hide fade fullscreen" tabindex="-1">
+<!-- Modal Crear Mercado -->
+<div id="modalCrearMercado" class="modal hide fade" tabindex="-1">
   <div class="modal-header">
     <button type="button" class="close" data-dismiss="modal">×</button>
     <h3>Nuevo Mercado</h3>
   </div>
   <div class="modal-body">
-    <div class="control-group">
-      <label class="control-label">Nombre</label>
-      <div class="controls">
-        <input v-model="nuevoMercado.nombre" class="input-xxlarge" placeholder="Nombre del mercado">
+    <form class="form-horizontal">
+      <div class="control-group">
+        <label class="control-label">Nombre</label>
+        <div class="controls">
+          <input type="text" v-model="nuevoMercado.nombre" placeholder="Ej: Mercado Central">
+        </div>
       </div>
-    </div>
-    <div class="control-group">
-      <label class="control-label">Dirección</label>
-      <div class="controls">
-        <input v-model="nuevoMercado.direccion" class="input-xxlarge" placeholder="Dirección">
+      <div class="control-group">
+        <label class="control-label">Dirección</label>
+        <div class="controls">
+          <input type="text" v-model="nuevoMercado.direccion" placeholder="Dirección del mercado">
+        </div>
       </div>
-    </div>
-    <div class="control-group">
-      <label class="control-label">Activo</label>
-      <div class="controls">
-        <select v-model="nuevoMercado.is_activo" class="input-small">
-          <option :value="1">SI</option>
-          <option :value="0">NO</option>
-        </select>
+      <div class="control-group">
+        <label class="control-label">Activo</label>
+        <div class="controls">
+          <select v-model.number="nuevoMercado.is_activo" class="input-small">
+            <option :value="1">SI</option>
+            <option :value="0">NO</option>
+          </select>
+        </div>
       </div>
-    </div>
+    </form>
   </div>
-  <div class="modal-footer">
+  <div class="modal-footer" style="display: flex; justify-content: flex-start; align-items: center; gap: 6px; text-align: left !important;">
     <button class="btn btn-primary" @click="crearMercado">Guardar</button>
     <button class="btn" data-dismiss="modal">Cancelar</button>
   </div>
 </div>
 
-<div id="modalEditarMercado" class="modal hide fade fullscreen" tabindex="-1">
+<!-- Modal Editar Mercado -->
+<div id="modalEditarMercado" class="modal hide fade" tabindex="-1">
   <div class="modal-header">
-    <button type="button" class="close" data-dismiss="modal">×</button>
-    <h3>Editar Mercado</h3>
+    <button type="button" class="close" @click="cerrarModalEditarMercado">×</button>
+    <h3>Editar Mercado #{{ formMercado.mercado_id }}</h3>
   </div>
   <div class="modal-body">
-    <div class="control-group">
-      <label class="control-label">Nombre</label>
-      <div class="controls">
-        <input v-model="formMercado.nombre" class="input-xxlarge" placeholder="Nombre del mercado">
-      </div>
-    </div>
-    <div class="control-group">
-      <label class="control-label">Dirección</label>
-      <div class="controls">
-        <input v-model="formMercado.direccion" class="input-xxlarge" placeholder="Dirección">
-      </div>
-    </div>
-    <div class="control-group">
-      <label class="control-label">Categoría</label>
-      <div class="controls">
-        <v-select :options="catMercadoOptions" label="nombre" v-model="formMercado.cat_mercado" placeholder="Seleccione categoría" style="width:420px;"></v-select>
-      </div>
-    </div>
-    <div class="control-group">
-      <label class="control-label">Activo</label>
-      <div class="controls">
-        <select v-model="formMercado.is_activo" class="input-small">
-          <option :value="1">SI</option>
-          <option :value="0">NO</option>
-        </select>
-      </div>
-    </div>
-    <div class="control-group">
-      <label class="control-label">Logo</label>
-      <div class="controls">
-        <input v-model="formMercado.logo" class="input-xxlarge" placeholder="https://...">
-        <div style="margin-top:10px;">
-          <img v-if="formMercado.logo" :src="formMercado.logo" style="width:120px;height:120px;object-fit:cover;border-radius:16px;border:1px solid #ddd;background:#fff;">
+    <form class="form-horizontal">
+      <div class="control-group">
+        <label class="control-label">Nombre</label>
+        <div class="controls">
+          <input type="text" class="span3" v-model="formMercado.nombre" placeholder="Nombre del mercado">
         </div>
       </div>
-    </div>
-    <div class="control-group">
-      <label class="control-label">Top Navbar Color</label>
-      <div class="controls" style="display:flex; gap:10px; align-items:center;">
-        <input v-model="formMercado.topnavbar_color" class="input-medium" placeholder="#FD7635">
-        <div :style="{width:'45px',height:'45px',borderRadius:'10px',border:'1px solid #ccc',background: formMercado.topnavbar_color || '#fff'}"></div>
-      </div>
-    </div>
-    <div class="control-group">
-      <label class="control-label">Patrón Fondo (CSS)</label>
-      <div class="controls">
-        <textarea v-model="formMercado.patron_fondo" class="input-xxlarge" rows="10" placeholder="background-color: #fff;"></textarea>
-        <div style="margin-top:12px;">
-          <div :style="cssToObject(formMercado.patron_fondo)" style="width:100%;height:180px;border-radius:16px;border:1px solid #ddd;"></div>
+      <div class="control-group">
+        <label class="control-label">Categoría</label>
+        <div class="controls">
+          <v-select
+            :options="catMercadoOptions"
+            label="nombre"
+            v-model="formMercado.cat_mercado"
+            placeholder="Seleccionar categoría..."
+            style="width: 220px; display: inline-block;"
+          ></v-select>
         </div>
       </div>
-    </div>
+      <div class="control-group">
+        <label class="control-label">Dirección</label>
+        <div class="controls">
+          <input type="text" class="span3" v-model="formMercado.direccion" placeholder="Dirección del mercado">
+        </div>
+      </div>
+      <div class="control-group">
+        <label class="control-label">Logo URL</label>
+        <div class="controls">
+          <input type="text" class="span4" v-model="formMercado.logo" placeholder="https://...">
+        </div>
+      </div>
+      <div class="control-group">
+        <label class="control-label">Topnavbar Color</label>
+        <div class="controls">
+          <textarea class="span4" rows="3" v-model="formMercado.topnavbar_color" placeholder="background-color: #111; color: #fff;"></textarea>
+          <div style="margin-top:8px;">
+            <span class="muted" style="font-size:12px;">Vista previa Navbar:</span>
+            <div :style="cssToObject(formMercado.topnavbar_color)" style="margin-top:4px; padding:10px 15px; border-radius:4px; border:1px solid #ccc; font-weight:bold;">
+              Barra de Navegación Superior (Ejemplo)
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="control-group">
+        <label class="control-label">Patrón Fondo</label>
+        <div class="controls">
+          <textarea class="span4" rows="3" v-model="formMercado.patron_fondo" placeholder="background-color: #f4f4f4; background-image: ...;"></textarea>
+          <div style="margin-top:8px;">
+            <span class="muted" style="font-size:12px;">Vista previa Fondo:</span>
+            <div :style="cssToObject(formMercado.patron_fondo)" style="margin-top:4px; height:80px; border-radius:4px; border:1px solid #ccc; display:flex; align-items:center; justify-content:center;">
+              <span style="background:rgba(255,255,255,0.85); padding:3px 8px; border-radius:3px; font-size:12px; color:#333;">Contenido sobre el fondo</span>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="control-group">
+        <label class="control-label">Activo</label>
+        <div class="controls">
+          <select v-model.number="formMercado.is_activo" class="input-small">
+            <option :value="1">SI</option>
+            <option :value="0">NO</option>
+          </select>
+        </div>
+      </div>
+    </form>
   </div>
-  <div class="modal-footer">
-    <button class="btn btn-primary" @click="guardarMercado">Guardar</button>
-    <button class="btn" data-dismiss="modal">Cancelar</button>
+  <div class="modal-footer" style="display: flex; justify-content: flex-start; align-items: center; gap: 6px; text-align: left !important;">
+    <button class="btn btn-primary" @click="guardarMercado">Guardar cambios</button>
+    <button class="btn" @click="cerrarModalEditarMercado">Cancelar</button>
   </div>
 </div>

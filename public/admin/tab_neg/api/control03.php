@@ -127,6 +127,8 @@ Flight::route('GET /rubro/listar', function(){
 });
 
 
+// public/admin/tab_neg/api/control03.php
+
 Flight::route('POST /SubhVF/negocioAutomatico', function(){
     include DEFINITION;
     DB::query("SET NAMES 'utf8mb4'");
@@ -238,97 +240,6 @@ Flight::route('POST /SubhVF/negocioAutomatico', function(){
             'is_activo' => 1
         ]);
 
-        $categorias = [
-            [
-                'name' => ucfirst(Lorem::ipsum(2)),
-                'icon' => '🛒'
-            ],
-            [
-                'name' => ucfirst(Lorem::ipsum(2)),
-                'icon' => '🛍️'
-            ]
-        ];
-
-        $productos_creados = [];
-
-        foreach($categorias as $cat){
-            DB::insert('pos_category', [
-                'name' => $cat['name'],
-                'icon' => $cat['icon'],
-                'brief' => ucfirst(Lorem::ipsum(6)),
-                'color' => '#FD7635',
-                'priority' => rand(1, 50),
-                'neg_id' => $neg_id,
-                'is_activo' => 1,
-                'clave_txt' => strtolower(str_replace(' ', '-', $cat['name'])),
-                'img' => 'https://barsi-img.b-cdn.net/recursos/ffc1.png'
-            ]);
-
-            $category_id = DB::insertId();
-
-            $productos = [
-                [
-                    'name' => ucfirst(Lorem::ipsum(3)),
-                    'price' => 10.50,
-                    'stock' => 20
-                ],
-                [
-                    'name' => ucfirst(Lorem::ipsum(3)),
-                    'price' => 15.90,
-                    'stock' => 15
-                ]
-            ];
-
-            foreach($productos as $p){
-                DB::insert('pos_product', [
-                    'cod_producto' => 'AUTO_' . uniqid(),
-                    'name' => $p['name'],
-                    'tipo_producto' => 'ABARROTES',
-                    'marca_des' => 'GENERICO',
-                    'price' => $p['price'],
-                    'description' => ucfirst(Lorem::ipsum(8)),
-                    'fecha_creacion' => $now,
-                    'fecha_modificacion' => $now,
-                    'neg_id' => $neg_id,
-                    'is_visible' => 1
-                ]);
-
-                $product_id = DB::insertId();
-                $productos_creados[] = $product_id;
-
-                DB::insert('pos_product_category', [
-                    'product_id' => $product_id,
-                    'category_id' => $category_id,
-                    'is_visible' => 1,
-                    'neg_id' => $neg_id
-                ]);
-
-                DB::insert('pos_product_image', [
-                    'product_id' => $product_id,
-                    'img' => 'https://barsi-img.b-cdn.net/recursos/6qz5.png',
-                    'orden' => 1,
-                    'is_visible' => 1
-                ]);
-
-                DB::insert('pos_inventario', [
-                    'product_id' => $product_id,
-                    'stock_actual' => $p['stock'],
-                    'neg_id' => $neg_id
-                ]);
-
-                DB::insert('pos_inventario_movimiento', [
-                    'product_id' => $product_id,
-                    'tipo' => 'AJUSTE',
-                    'origen' => 'AJUSTE',
-                    'cantidad' => $p['stock'],
-                    'precio_unitario' => $p['price'],
-                    'fecha' => $now,
-                    'stock_resultante' => $p['stock'],
-                    'neg_id' => $neg_id
-                ]);
-            }
-        }
-
         DB::insert('pos_category', [
             'name' => 'Más vendidos',
             'icon' => '🔥',
@@ -343,17 +254,57 @@ Flight::route('POST /SubhVF/negocioAutomatico', function(){
 
         $mas_category_id = DB::insertId();
 
-        shuffle($productos_creados);
-        $top2 = array_slice($productos_creados, 0, 2);
+        $p = [
+            'name' => ucfirst(Lorem::ipsum(3)),
+            'price' => 10.50,
+            'stock' => 20
+        ];
 
-        foreach($top2 as $pid){
-            DB::insert('pos_product_category', [
-                'product_id' => $pid,
-                'category_id' => $mas_category_id,
-                'is_visible' => 1,
-                'neg_id' => $neg_id
-            ]);
-        }
+        DB::insert('pos_product', [
+            'cod_producto' => 'AUTO_' . uniqid(),
+            'name' => $p['name'],
+            'tipo_producto' => 'ABARROTES',
+            'marca_des' => 'GENERICO',
+            'price' => $p['price'],
+            'description' => ucfirst(Lorem::ipsum(8)),
+            'fecha_creacion' => $now,
+            'fecha_modificacion' => $now,
+            'neg_id' => $neg_id,
+            'is_visible' => 1
+        ]);
+
+        $product_id = DB::insertId();
+
+        DB::insert('pos_product_category', [
+            'product_id' => $product_id,
+            'category_id' => $mas_category_id,
+            'is_visible' => 1,
+            'neg_id' => $neg_id
+        ]);
+
+        DB::insert('pos_product_image', [
+            'product_id' => $product_id,
+            'img' => 'https://barsi-img.b-cdn.net/recursos/6qz5.png',
+            'orden' => 1,
+            'is_visible' => 1
+        ]);
+
+        DB::insert('pos_inventario', [
+            'product_id' => $product_id,
+            'stock_actual' => $p['stock'],
+            'neg_id' => $neg_id
+        ]);
+
+        DB::insert('pos_inventario_movimiento', [
+            'product_id' => $product_id,
+            'tipo' => 'AJUSTE',
+            'origen' => 'AJUSTE',
+            'cantidad' => $p['stock'],
+            'precio_unitario' => $p['price'],
+            'fecha' => $now,
+            'stock_resultante' => $p['stock'],
+            'neg_id' => $neg_id
+        ]);
 
         DB::insert('reg_negxusu', [
             'usu_id' => $usu_id,

@@ -47,20 +47,38 @@ const usuariosExtrasMixin = {
       axios.post(this.apphost + '/NTol/usuarioAutomatico').then(r => {
         desbloquearUI();
         if(r.data.success && r.data.usuario){
+          const nuevoUsuario = r.data.usuario;
+
           // 1. Destruimos DataTables primero para evitar interferencia en el renderizado del DOM de Vue
           if ($.fn.DataTable.isDataTable('#tablaUsuarios')) {
             $('#tablaUsuarios').DataTable().destroy();
           }
 
           // 2. Agregamos el objeto al inicio de la matriz en Vue
-          this.usuarios.unshift(r.data.usuario);
+          this.usuarios.unshift(nuevoUsuario);
 
           // 3. Volvemos a inicializar DataTables sobre el DOM actualizado
           this.$nextTick(() => {
             this.initDataTable('#tablaUsuarios');
           });
 
-          apprise('Usuario automático creado 🚀');
+          // 4. Preguntar si desea iniciar sesión con el usuario recién creado
+          apprise(`Usuario automático creado 🚀<br>¿Deseas iniciar sesión con <b>${nuevoUsuario.nombres_apellidos}</b>?`, { 'verify': true }, async (confirmar) => {
+            if(!confirmar) return;
+            bloquearUI('Iniciando sesión...');
+            try {
+              const res = await axios.post(this.apphost + '/YfrW/loginNeg', { usu_id: nuevoUsuario.usu_id });
+              desbloquearUI();
+              if(res.data && (res.data.res === 'ok' || res.data.status === 'ok')){
+                window.location.href = this.apphost + '/admin/dash';
+              } else {
+                apprise(res.data.msg || 'No se pudo iniciar sesión');
+              }
+            } catch (err) {
+              desbloquearUI();
+              apprise('Error al iniciar sesión');
+            }
+          });
         } else {
           this.obtenerUsuarios();
         }
@@ -85,12 +103,12 @@ const usuariosExtrasMixin = {
       });
     },
     iniciarSesionUsuario(u){
-      apprise('¿Iniciar sesión como este usuario?', { 'verify': true }, async (r) => {
+      apprise(`¿Iniciar sesión como <b>${u.nombres_apellidos || u.sobrenombre}</b>?`, { 'verify': true }, async (r) => {
         if(!r) return;
         bloquearUI('Iniciando sesión...');
         const res = await axios.post(this.apphost + '/YfrW/loginNeg', { usu_id: u.usu_id });
         desbloquearUI();
-        if(res.data.res === 'ok'){
+        if(res.data && (res.data.res === 'ok' || res.data.status === 'ok')){
           window.location.href = this.apphost + '/admin/dash';
         } else {
           apprise(res.data.msg || 'No se pudo iniciar sesión');

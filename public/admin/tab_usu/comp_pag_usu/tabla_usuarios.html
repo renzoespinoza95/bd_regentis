@@ -80,13 +80,21 @@
       </td>
       <td>
         <div style="display: flex; align-items: center; justify-content: space-between; gap: 6px;">
-          <span>[[ u.sobrenombre ]]</span>
+          <span v-if="u.sobrenombre && getBadgeTipoUsuarioStyle(u.tipoxusu_id)" class="badge" :style="getBadgeTipoUsuarioStyle(u.tipoxusu_id)">
+            [[ u.sobrenombre ]]
+          </span>
+          <span v-else>[[ u.sobrenombre ]]</span>
           <button class="btn btn-mini btn-copiar-dato" data-campo="Sobrenombre" :data-copiar="u.sobrenombre || ''" title="Copiar Sobrenombre" style="background: #f1f5f9; border: 1px solid #cbd5e1; border-radius: 4px; padding: 3px 6px;">
             <i class="fa fa-clipboard" style="color: #0d9488;"></i>
           </button>
         </div>
       </td>
-      <td>[[ u.nombres_apellidos ]]</td>
+      <td>
+        <span v-if="u.nombres_apellidos && getBadgeTipoUsuarioStyle(u.tipoxusu_id)" class="badge" :style="getBadgeTipoUsuarioStyle(u.tipoxusu_id)">
+          [[ u.nombres_apellidos ]]
+        </span>
+        <span v-else>[[ u.nombres_apellidos ]]</span>
+      </td>
       <td>[[ u.celular ]]</td>
       <td>[[ u.dni ]]</td>
       <td>[[ u.rol_nombre ]]</td>

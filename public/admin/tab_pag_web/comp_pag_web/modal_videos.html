@@ -62,6 +62,10 @@
   <div class="modal-body">
     <label><b>Título</b></label>
     <input v-model="videoForm.titulo" class="input-xxlarge" placeholder="Titulo"><br><br>
+
+    <label><b>Clave TXT</b></label>
+    <input v-model="videoForm.clave_txt" class="input-xxlarge" placeholder="Clave TXT (si lo dejas vacío se genera: txt_xxxxxx)"><br><br>
+
     <label><b>URL de Vimeo</b></label>
     <textarea v-model="videoForm.codigo" class="input-xxlarge" placeholder="https://vimeo.com/..."></textarea>
     <div id="previewVideo" style="margin-top:10px;"></div>
@@ -80,7 +84,10 @@
   </div>
   <div class="modal-body">
     <label><b>Título</b></label>
-    <input v-model="videoFormEditar.titulo" class="input-xxlarge" placeholder="Titulo">
+    <input v-model="videoFormEditar.titulo" class="input-xxlarge" placeholder="Titulo"><br><br>
+
+    <label><b>Clave TXT</b></label>
+    <input v-model="videoFormEditar.clave_txt" class="input-xxlarge" placeholder="Clave TXT (si lo dejas vacío se genera: txt_xxxxxx)">
   </div>
   <div class="modal-footer" style="text-align: left;">
     <button class="btn btn-primary" @click="guardarEditarVideo">Guardar</button>

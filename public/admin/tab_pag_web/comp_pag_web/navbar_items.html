@@ -9,8 +9,6 @@
       <i class="fa fa-cog icon-cog"></i>
     </button>
     <ul class="dropdown-menu pull-right">
-      <li><a href="#" @click.prevent="abrirCategorias">Gestionar todas las categorías</a></li>
-      <li><a href="#" @click.prevent="abrirSubcategorias">Gestionar todas las subcategorías</a></li>
       <li><a href="#" @click.prevent="abrirArbolContenido">Árbol de contenido</a></li>
       <li class="divider"></li>
       <li><a href="#" @click.prevent="abrirNuevoItem">Nuevo item</a></li>
@@ -164,12 +162,12 @@
     <table id="tablaItems" class="table table-bordered table-condensed sel-fila" style="width: 100%; background: #ffffff;">
       <thead>
         <tr>
-          <th>ID</th>
+          <th style="width: 50px;"></th>
+          <th>Ubicación</th>
           <th>Título</th>
           <th>Clave TXT</th>
           <th>Contenido</th>
           <th style="width: 60px; text-align: center;">Visible</th>
-          <th>Acciones</th>
         </tr>
       </thead>
       <tbody></tbody>

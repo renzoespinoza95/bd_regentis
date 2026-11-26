@@ -10,7 +10,9 @@ Flight::route('POST /NTol/usuarioAutomatico', function(){
         $apellido = DB::queryFirstField("SELECT apellido FROM tt_apellido ORDER BY RAND() LIMIT 1");
         $nick = DB::queryFirstField("SELECT nick FROM tt_nick ORDER BY RAND() LIMIT 1");
 
-        $nombre_completo = trim($nombre . ' ' . $apellido);
+        // Generamos el sufijo aleatorio de 6 caracteres para el nombre
+        $random_nombre = substr(str_shuffle('0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ'), 0, 6);
+        $nombre_completo = trim(($nombre ? $nombre : 'user') . '_' . $random_nombre . ' ' . $apellido);
         
         // Generamos el sufijo aleatorio de 6 caracteres para el sobrenombre
         $random_sobrenombre = substr(str_shuffle('0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ'), 0, 6);

@@ -52,35 +52,49 @@ Flight::route('GET /xoxo/reg_subcat/listar', function(){
 });
 
 // 13. Crear Subcategoría
+//     clave_txt vacía => el endpoint genera "txt_" + 6 caracteres aleatorios
 Flight::route('POST /xoxo/reg_subcat/crear', function(){
-    $d = Flight::request()->data->getData();
+    try {
+        $d = Flight::request()->data->getData();
 
-    DB::insert('reg_subcat_pag_web',[
-        'titulo'         => $d['titulo'],
-        'clave_txt'      => $d['clave_txt'] ?? '',
-        'url_img'        => $d['url_img'] ?? '',
-        'is_visible'     => isset($d['is_visible']) ? (int)$d['is_visible'] : 1,
-        'texto01'        => $d['texto01'] ?? '',
-        'texto02'        => $d['texto02'] ?? '',
-        'cat_pag_web_id' => $d['cat_id']
-    ]);
+        $clave_txt = clave_txt_o_generar($d['clave_txt'] ?? '', 'reg_subcat_pag_web', $d['cat_id']);
 
-    Flight::json(['status'=>'ok']);
+        DB::insert('reg_subcat_pag_web',[
+            'titulo'         => $d['titulo'],
+            'clave_txt'      => $clave_txt,
+            'url_img'        => $d['url_img'] ?? '',
+            'is_visible'     => isset($d['is_visible']) ? (int)$d['is_visible'] : 1,
+            'texto01'        => $d['texto01'] ?? '',
+            'texto02'        => $d['texto02'] ?? '',
+            'cat_pag_web_id' => $d['cat_id']
+        ]);
+
+        Flight::json(['status'=>'ok','clave_txt'=>$clave_txt]);
+    } catch (Exception $e) {
+        Flight::json(['status'=>'error','msg'=>$e->getMessage()]);
+    }
 });
 
 // 14. Editar Subcategoría
+//     clave_txt vacía => el endpoint genera "txt_" + 6 caracteres aleatorios
 Flight::route('POST /xoxo/reg_subcat/editar', function(){
-    $d = Flight::request()->data->getData();
+    try {
+        $d = Flight::request()->data->getData();
 
-    DB::update('reg_subcat_pag_web',[
-        'titulo'         => $d['titulo'],
-        'cat_pag_web_id' => $d['cat_id'],
-        'clave_txt'      => $d['clave_txt'] ?? '',
-        'url_img'        => $d['url_img'] ?? '',
-        'is_visible'     => isset($d['is_visible']) ? (int)$d['is_visible'] : 1,
-        'texto01'        => $d['texto01'] ?? '',
-        'texto02'        => $d['texto02'] ?? ''
-    ],"subcat_pag_web_id=%i", $d['subcat_pag_web_id']);
+        $clave_txt = clave_txt_o_generar($d['clave_txt'] ?? '', 'reg_subcat_pag_web', $d['cat_id']);
 
-    Flight::json(['status'=>'ok']);
+        DB::update('reg_subcat_pag_web',[
+            'titulo'         => $d['titulo'],
+            'cat_pag_web_id' => $d['cat_id'],
+            'clave_txt'      => $clave_txt,
+            'url_img'        => $d['url_img'] ?? '',
+            'is_visible'     => isset($d['is_visible']) ? (int)$d['is_visible'] : 1,
+            'texto01'        => $d['texto01'] ?? '',
+            'texto02'        => $d['texto02'] ?? ''
+        ],"subcat_pag_web_id=%i", $d['subcat_pag_web_id']);
+
+        Flight::json(['status'=>'ok','clave_txt'=>$clave_txt]);
+    } catch (Exception $e) {
+        Flight::json(['status'=>'error','msg'=>$e->getMessage()]);
+    }
 });

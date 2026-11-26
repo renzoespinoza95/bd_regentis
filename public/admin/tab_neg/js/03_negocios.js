@@ -1,332 +1,434 @@
+if (typeof bloquear !== 'function') {
+    window.bloquear = function (msg) {
+        if ($.blockUI) {
+            $.blockUI({ message: '<h4>' + (msg || 'Cargando...') + '</h4>' });
+        }
+    };
+}
+
 const negociosMethods = {
-  cargarMercadosParaCombo() {
-    return axios.get(`${this.apphost}/mercado/listar`)
-      .then(r => {
-        this.mercados = r.data.data || [];
-        this.mercadosOptions = this.mercados.map(m => ({
-          mercado_id: parseInt(m.mercado_id),
-          nombre: m.nombre,
-          direccion: m.direccion,
-          is_activo: parseInt(m.is_activo)
-        }));
-      });
-  },
-  cargarRubros(){
-    return axios.get(`${this.apphost}/rubro/listar`)
-      .then(r=>{
-        this.rubrosOptions = r.data.data || [];
-      });
-  },
-  abrirModalCrearNeg() {
-    this.nuevoNeg = { nombre: '', slug: '', celular_yape: '' };
-    this.bloquear('Verificando cuenta...');
-    axios.post(`${this.apphost}/QQvN/verificarNegocioAdmin`)
-      .then(r => {
-        if(r.data.status === 'ok') {
-          this.adminTieneNegocio = r.data.tiene_negocio;
-          $('#modalCrearNeg').modal('show');
-          if (this.adminTieneNegocio) {
-            apprise('Esta cuenta ya administra un negocio');
-          }
-        } else {
-          apprise('Error al verificar negocio de la cuenta');
-        }
-      })
-      .catch(() => {
-        apprise('Error al conectar con el servidor');
-      })
-      .finally(() => {
-        $.unblockUI();
-      });
-  },
-  llenarRandomNegocio() {
-    const chars = 'abcdefghijklmnopqrstuvwxyz0123456789';
-    let randStr = '';
-    for (let i = 0; i < 6; i++) {
-      randStr += chars.charAt(Math.floor(Math.random() * chars.length));
-    }
-    const nombresDemo = ['Tienda Express', 'Market Central', 'Bodega Don Jose', 'Comercial El Rado', 'Super Ahorro'];
-    const nombreAleatorio = nombresDemo[Math.floor(Math.random() * nombresDemo.length)] + ' ' + randStr.toUpperCase();
-    
-    const slugAleatorio = nombreAleatorio.toLowerCase().replace(/[^a-z0-9]/g, '-').replace(/-+/g, '-');
-    
-    let celularAleatorio = '9';
-    for (let i = 0; i < 8; i++) {
-      celularAleatorio += Math.floor(Math.random() * 10);
-    }
+    abrirModalCrearNeg() {
+        return this.abrirModalCrearNegocio();
+    },
 
-    this.nuevoNeg = {
-      nombre: nombreAleatorio,
-      slug: slugAleatorio,
-      celular_yape: celularAleatorio
-    };
-  },
-  crearNeg(){
-    const nombre_negocio = this.nuevoNeg.nombre.trim();
-    const slug = this.nuevoNeg.slug.trim();
-    const celular_yape = this.nuevoNeg.celular_yape.trim();
+    abrirModalCrearNegocio() {
+        this.nuevoNeg = {
+            nombre: '',
+            slug: '',
+            celular_yape: '',
+            puesto: '',
+            mercado_id: null,
+            celular_informes: '',
+            direccion: '',
+            img_logo: '',
+            rubros: []
+        };
+        this.adminTieneNegocio = false;
+        this.adminNegocioNombre = '';
+        this.verificandoAdminNegocio = true;
 
-    if (!nombre_negocio) { return apprise('Escribe el nombre del negocio'); }
+        $('#modalCrearNeg').modal('show');
 
-    const payload = {
-      nombre_negocio: nombre_negocio,
-      slug: slug,
-      celular_yape: celular_yape
-    };
-
-    this.bloquear('Creando tienda automática...');
-    axios.post(`${this.apphost}/SubhVF/negocioAutomatico`, payload)
-      .then(r => {
-        if(r.data.status === 'ok') {
-          $('#modalCrearNeg').modal('hide');
-          apprise(r.data.msg || '¡Tienda creada correctamente!');
-          this.nuevoNeg = { nombre: '', slug: '', celular_yape: '' };
-        } else {
-          apprise(r.data.msg || 'Error al crear la tienda');
-        }
-      })
-      .catch(err => {
-        const msg = err.response && err.response.data && err.response.data.msg ? err.response.data.msg : 'Error al conectar con el servidor';
-        apprise(msg);
-      })
-      .finally(() => {
-        $.unblockUI();
-        this.listarNeg();
-      });
-  },
-  abrirModalEditarNeg(n) {
-    this.bloquear('Cargando datos...');
-    Promise.all([this.cargarRubros(), this.cargarMercadosForCombo ? Promise.resolve() : this.cargarMercadosParaCombo()])
-    .then(()=>{
-      this.formNeg = {
-        neg_id: n.neg_id,
-        cod_neg: n.cod_neg || '',
-        nombre: n.nombre,
-        puesto: n.puesto,
-        img_logo: n.img_logo || '',
-        celular_informes: n.celular_informes || '',
-        direccion: n.direccion || '',
-        fecha_fin_premium: n.fecha_fin_premium || '',
-        mercado_id: this.mercadosOptions.find(m => m.mercado_id == n.mercado_id),
-        rubros: n.rubros_obj || []
-      };
-      $('#modalEditarNeg').modal('show');
-    })
-    .finally(()=>$.unblockUI());
-  },
-  guardarNeg() {
-    if (!this.formNeg.nombre.trim()) { return apprise('Escribe el nombre'); }
-    if (!this.formNeg.puesto.trim()) { return apprise('Escribe el puesto'); }
-    if (!this.formNeg.mercado_id) { return apprise('Selecciona un mercado'); }
-
-    const mercado_id = typeof this.formNeg.mercado_id === 'object' ? this.formNeg.mercado_id.mercado_id : this.formNeg.mercado_id;
-    const payload = {
-      neg_id: this.formNeg.neg_id,
-      cod_neg: (this.formNeg.cod_neg || '').trim(),
-      nombre: this.formNeg.nombre.trim(),
-      puesto: this.formNeg.puesto.trim(),
-      img_logo: (this.formNeg.img_logo || '').trim(),
-      celular_informes: (this.formNeg.celular_informes || '').trim(),
-      direccion: (this.formNeg.direccion || '').trim(),
-      fecha_fin_premium: (this.formNeg.fecha_fin_premium || '').trim(),
-      mercado_id: mercado_id,
-      rubros: (this.formNeg.rubros || []).map(r => r.rubro_id)
-    };
-
-    this.bloquear('Actualizando negocio…');
-    axios.post(`${this.apphost}/neg/editar`, payload)
-      .then(()=>{
-        $('#modalEditarNeg').modal('hide');
-        apprise('¡Actualizado!');
-      })
-      .finally(()=>{
-        $.unblockUI();
-        this.listarNeg();
-      });
-  },
-  eliminarNeg(n) {
-    apprise(`¿Eliminar negocio <b>#${n.neg_id}</b>?`, { confirm:true }, ok => {
-      if (!ok) return;
-      this.bloquear('Eliminando…');
-      axios.post(`${this.apphost}/neg/eliminar`, { neg_id: n.neg_id })
-        .then(() => apprise('Eliminado'))
-        .finally(() => {
-          $.unblockUI();
-          this.listarNeg();
-        });
-    });
-  },
-  reiniciarNegocio(n) {
-    apprise(`¿Estás seguro de reiniciar el negocio <b>${n.nombre}</b>?<br><br>Esto aplicará soft delete a todos sus sliders, páginas web (categorías, subcategorías, ítems) y productos POS.`, { confirm: true }, ok => {
-      if (!ok) return;
-      this.bloquear('Reiniciando registros...');
-      axios.post(`${this.apphost}/neg/reiniciar`, { neg_id: n.neg_id })
-        .then(r => {
-          if (r.data.status === 'ok') {
-            apprise('Negocio reiniciado correctamente.');
-            this.listarNeg();
-          } else {
-            apprise(r.data.msg || 'Error al reiniciar negocio');
-          }
-        })
-        .catch(() => {
-          apprise('Error de conexión al reiniciar negocio');
-        })
-        .finally(() => {
-          $.unblockUI();
-        });
-    });
-  },
-  obtenerNombreMercado(mercado_id) {
-    const mid = parseInt(mercado_id, 10);
-    const m = this.mercadosOptions.find(x => parseInt(x.mercado_id,10) === mid);
-    return m ? m.nombre : '';
-  },
-  listarNeg() {
-    this.bloquear('Cargando negocios…');
-    this.cargarMercadosParaCombo()
-      .then(() => axios.get(`${this.apphost}/neg/listar`))
-      .then(r => {
-        this.negs = r.data.data || [];
-        this.$nextTick(() => {
-          if (!this.dtNeg) {
-            this.dtNeg = $('#tablaNeg').DataTable({
-              language: (typeof dt_language !== 'undefined' ? dt_language : undefined),
-              scrollX: true,
-              dom: 'frtip',
-              order: [[0,'desc']]
-            });
-            const self = this;
-            $('#tablaNeg tbody')
-              .on('click', 'a.editar-neg', function(e){
-                e.preventDefault();
-                const id = $(this).data('id');
-                const row = self.negs.find(x => parseInt(x.neg_id,10) === parseInt(id,10));
-                if (row) { self.abrirModalEditarNeg(row); }
-              })
-              .on('change', '.toggle-activo-neg', function(){
-                const neg_id = $(this).data('id');
-                const is_activo = $(this).is(':checked') ? 1 : 0;
-                axios.post(`${self.apphost}/neg/activo`, { neg_id, is_activo })
-                .then(()=>{ apprise('Estado actualizado'); })
-                .catch(()=>{ apprise('Error al actualizar'); });
-              })              
-              .on('click', 'a.eliminar-neg', function(e){
-                e.preventDefault();
-                const id = $(this).data('id');
-                const row = self.negs.find(x => parseInt(x.neg_id,10) === parseInt(id,10));
-                if (row) { self.eliminarNeg(row); }
-              })
-              .on('click', 'a.logo-neg', function(e){
-                e.preventDefault();
-                const id = $(this).data('id');
-                const row = self.negs.find(x => parseInt(x.neg_id,10) === parseInt(id,10));
-                if (row) { self.abrirModalLogo(row); }
-              })
-              .on('click', 'a.reiniciar-neg', function(e){
-                e.preventDefault();
-                const id = $(this).data('id');
-                const row = self.negs.find(x => parseInt(x.neg_id,10) === parseInt(id,10));
-                if (row) { self.reiniciarNegocio(row); }
-              })
-              .on('click', 'a.propietario-neg', function(e){
-                e.preventDefault();
-                const id = $(this).data('id');
-                const row = self.negs.find(x => parseInt(x.neg_id,10) === parseInt(id,10));
-                if (row) { self.abrirModalPropietario(row); }
-              });
-          }
-          this.dtNeg.clear();
-          this.negs.forEach(n => {
-            const mercadoNombre = this.obtenerNombreMercado(n.mercado_id);
-            
-            let fechaFinPremium = '<span class="text-muted">Sin fecha</span>';
-            if (n.fecha_fin_premium) {
-              const parts = n.fecha_fin_premium.substring(0, 10).split('-');
-              if (parts.length === 3) {
-                const yyyy = parseInt(parts[0], 10);
-                const mm = parseInt(parts[1], 10) - 1;
-                const dd = parseInt(parts[2], 10);
-                
-                const fechaFin = new Date(yyyy, mm, dd);
-                const hoy = new Date();
-                hoy.setHours(0,0,0,0);
-                
-                const diffTime = fechaFin - hoy;
-                const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-                
-                const fechaFormateada = `${String(dd).padStart(2,'0')}/${String(mm+1).padStart(2,'0')}/${yyyy}`;
-                
-                let badgeClass = 'badge-info';
-                let badgeText = `${diffDays} días`;
-                if (diffDays < 0) {
-                  badgeClass = 'badge-important';
-                  badgeText = `Vencido (${Math.abs(diffDays)}d)`;
-                } else if (diffDays === 0) {
-                  badgeClass = 'badge-warning';
-                  badgeText = 'Hoy';
+        axios.post(apphost + '/QQvN/verificarNegocioAdmin', {})
+            .then(r => {
+                if (r.data && r.data.tiene_negocio) {
+                    this.adminTieneNegocio = true;
+                    this.adminNegocioNombre = r.data.negocio_nombre || '';
                 }
-                
-                fechaFinPremium = `${fechaFormateada} <span class="badge ${badgeClass}" style="margin-left:5px;">${badgeText}</span>`;
-              } else {
-                fechaFinPremium = n.fecha_fin_premium;
-              }
-            }
+            })
+            .catch(() => {})
+            .finally(() => {
+                this.verificandoAdminNegocio = false;
+            });
+    },
 
-            const activo = `
-              <label class="switch-mini">
-                <input type="checkbox" class="toggle-activo-neg" data-id="${n.neg_id}" ${parseInt(n.is_activo,10) ? 'checked' : ''}>
-                <span></span>
-              </label>
-            `;
-            let rubrosHtml = `<span class="label">Sin rubros</span>`;
-            if(Array.isArray(n.rubros_obj) && n.rubros_obj.length > 0){
-              rubrosHtml = n.rubros_obj.map(r => `
-                <span class="label label-info" style="margin-right:4px;margin-bottom:4px;display:inline-block;padding:4px 8px;border-radius:12px;font-size:11px;">
-                  <span style="font-size:14px;">${r.icono || '📦'}</span>
-                  ${r.nombre}
-                </span>
-              `).join('');
-            }
-            const actions = `
-              <div class="btn-group">
-                <button class="btn btn-mini dropdown-toggle" data-toggle="dropdown">
-                  ⚙ <span class="caret"></span>
-                </button>
-                <ul class="dropdown-menu">
-                  <li><a href="#" class="editar-neg" data-id="${n.neg_id}">Editar</a></li>
-                  <li><a href="#" class="eliminar-neg" data-id="${n.neg_id}">Eliminar</a></li>
-                  <li class="divider"></li>
-                  <li><a href="#" class="propietario-neg" data-id="${n.neg_id}">Propietario</a></li>
-                  <li><a href="#" class="logo-neg" data-id="${n.neg_id}">Subir logo</a></li>
-                  <li><a href="#" class="reiniciar-neg" data-id="${n.neg_id}">Reiniciar Neg</a></li>
-                </ul>
-              </div>
-            `;
-            const logo = `
-              <img src="${n.img_logo || 'https://barsi-img.b-cdn.net/recursos/sg3f.png'}" style="width:55px;height:55px;object-fit:cover;border-radius:14px;border:1px solid #ddd;background:#fff;">
-            `;
-            const propietarioInfo = n.cod_usu ? `<b>${n.cod_usu}</b> - ${n.nombres_apellidos || ''}` : '<span class="text-muted">Sin propietario</span>';
-            
-            const contadoresHtml = `
-              <div style="font-size: 11px; color: #f1c40f !important; margin-top: 4px; line-height: 1.3;">
-                <div><b>Sliders:</b> ${n.total_sliders}</div>
-                <div><b>Web (Cat/Sub/Item):</b> ${n.total_cat_web} / ${n.total_subcat_web} / ${n.total_items_web}</div>
-                <div><b>POS (Cat/Sub/Item):</b> ${n.total_cat_pos} / ${n.total_subcat_pos} / ${n.total_items_pos}</div>
-              </div>
-            `;
-            const codNegBadge = `<span class="badge badge-info" style="background-color: #5bc0de; color: #fff; margin-bottom: 4px; display: inline-block;">${n.cod_neg || '0'}</span>`;
-            const nombreConDetalles = `
-              <div>${codNegBadge}</div>
-              <div><b>${n.nombre || ''}</b></div>
-              ${contadoresHtml}
-            `;
+    llenarRandomNegocio() {
+        const prefijos = ['Bodega', 'Minimarket', 'Tienda', 'Comercial', 'Inversiones', 'Distribuidora', 'Mercado', 'Abastos'];
+        const nombres = ['San Martín', 'El Sol', 'Santa Rosa', 'La Esquina', 'Don Pepe', 'Los Andes', 'Mi Perú', 'La Familia', 'El Progreso', 'Buena Vista'];
+        const pref = prefijos[Math.floor(Math.random() * prefijos.length)];
+        const nom = nombres[Math.floor(Math.random() * nombres.length)];
+        const num = Math.floor(100 + Math.random() * 900);
+        const full = `${pref} ${nom} ${num}`;
 
-            this.dtNeg.row.add([n.neg_id, logo, nombreConDetalles, propietarioInfo, mercadoNombre || '', fechaFinPremium, rubrosHtml, activo, actions]);
-          });
-          this.dtNeg.draw(false);
+        const slug = full
+            .toLowerCase()
+            .normalize('NFD')
+            .replace(/[\u0300-\u036f]/g, '')
+            .replace(/[^a-z0-9]+/g, '-')
+            .replace(/^-+|-+$/g, '');
+
+        const cel = '9' + Math.floor(10000000 + Math.random() * 90000000);
+
+        this.nuevoNeg.nombre = full;
+        this.nuevoNeg.slug = slug;
+        this.nuevoNeg.celular_yape = cel;
+    },
+
+    crearNeg() {
+        return this.crearNegocio();
+    },
+
+    crearNegocio() {
+        if (this.adminTieneNegocio) {
+            apprise('Ya administras un negocio activo.');
+            return;
+        }
+        if (!this.nuevoNeg.nombre || !this.nuevoNeg.nombre.trim()) {
+            apprise('Ingrese el nombre del negocio');
+            return;
+        }
+
+        bloquear('Creando negocio automático...');
+        axios.post(apphost + '/SubhVF/negocioAutomatico', {
+            nombre_negocio: this.nuevoNeg.nombre.trim(),
+            slug: this.nuevoNeg.slug,
+            celular_yape: this.nuevoNeg.celular_yape
+        })
+            .then(r => {
+                if ($.unblockUI) $.unblockUI();
+                if (r.data && r.data.status === 'ok') {
+                    $('#modalCrearNeg').modal('hide');
+                    apprise(r.data.msg || 'Negocio creado correctamente');
+                    this.listarNeg();
+                } else {
+                    apprise(r.data.msg || 'No se pudo crear el negocio');
+                }
+            })
+            .catch(err => {
+                if ($.unblockUI) $.unblockUI();
+                const msg = (err.response && err.response.data && err.response.data.msg)
+                    ? err.response.data.msg
+                    : 'Error al crear negocio automático';
+                apprise(msg);
+            });
+    },
+
+    listarNeg() {
+        bloquear('Cargando negocios...');
+        axios.get(apphost + '/neg/listar')
+            .then(r => {
+                if ($.unblockUI) $.unblockUI();
+                if (r.data && r.data.status === 'ok') {
+                    this.negocios = r.data.data || [];
+                    this.$nextTick(() => {
+                        this.renderTablaNeg();
+                    });
+                } else {
+                    apprise(r.data.msg || 'Error al listar negocios');
+                }
+            })
+            .catch(() => {
+                if ($.unblockUI) $.unblockUI();
+                apprise('Error de conexión al listar negocios');
+            });
+    },
+
+    renderTablaNeg() {
+        if (this.dtNeg) {
+            this.dtNeg.destroy();
+            this.dtNeg = null;
+        }
+
+        const self = this;
+        this.dtNeg = $('#tablaNeg').DataTable({
+            data: this.negocios,
+            destroy: true,
+            order: [[1, 'desc']],
+            language: typeof dt_language !== 'undefined' ? dt_language : {
+                url: '//cdn.datatables.net/plug-ins/1.10.25/i18n/Spanish.json'
+            },
+            columns: [
+                {
+                    data: null,
+                    orderable: false,
+                    render: function (d, type, row) {
+                        return `
+                            <div class="btn-group">
+                                <button class="btn btn-mini dropdown-toggle" data-toggle="dropdown">
+                                    <i class="icon-cog"></i> <span class="caret"></span>
+                                </button>
+                                <ul class="dropdown-menu">
+                                    <li><a href="javascript:void(0)" class="btn-editar-neg" data-id="${row.neg_id}"><i class="icon-pencil"></i> Editar</a></li>
+                                    <li><a href="javascript:void(0)" class="btn-logo-neg" data-id="${row.neg_id}"><i class="icon-picture"></i> Cambiar Logo</a></li>
+                                    <li><a href="javascript:void(0)" class="btn-prop-neg" data-id="${row.neg_id}"><i class="icon-user"></i> Propietario</a></li>
+                                    <li><a href="javascript:void(0)" class="btn-memb-neg" data-id="${row.neg_id}"><i class="icon-star"></i> Membresía</a></li>
+                                    <li class="divider"></li>
+                                    <li><a href="javascript:void(0)" class="btn-reiniciar-neg" data-id="${row.neg_id}"><i class="icon-refresh"></i> Reiniciar Datos</a></li>
+                                    <li><a href="javascript:void(0)" class="btn-eliminar-neg text-error" data-id="${row.neg_id}"><i class="icon-trash"></i> Eliminar</a></li>
+                                </ul>
+                            </div>
+                        `;
+                    }
+                },
+                {
+                    data: 'neg_id',
+                    render: function (d) {
+                        return `<span style="color:#000;">${d}</span>`;
+                    }
+                },
+                {
+                    data: 'img_logo',
+                    orderable: false,
+                    render: function (d) {
+                        const url = d || 'https://barsi-img.b-cdn.net/recursos/logo-regentis.png';
+                        return `<img src="${url}" style="width:40px;height:40px;object-fit:cover;border-radius:4px;border:1px solid #ddd;">`;
+                    }
+                },
+                {
+                    data: 'nombre',
+                    render: function (d, type, row) {
+                        const webInfo = `Web: Cat(${row.total_cat_web || 0}) | Sub(${row.total_subcat_web || 0}) | Ítems(${row.total_items_web || 0}) | Sliders(${row.total_sliders || 0})`;
+                        const posInfo = `POS: Cat(${row.total_cat_pos || 0}) | Sub(${row.total_subcat_pos || 0}) | Prod(${row.total_items_pos || 0})`;
+                        return `
+                            <div style="color:#000;"><strong style="color:#000;">${d || '-'}</strong> <small style="color:#000;">(${row.cod_neg || ''})</small></div>
+                            <div style="font-size:11px;color:#000;">Puesto: ${row.puesto || '-'} | Cel: ${row.celular_informes || '-'}</div>
+                            <div style="margin-top:3px;">
+                                <span class="badge badge-info" style="font-size:10px;">${webInfo}</span>
+                                <span class="badge badge-warning" style="font-size:10px;">${posInfo}</span>
+                            </div>
+                        `;
+                    }
+                },
+                {
+                    data: 'propietario',
+                    render: function (d) {
+                        return d ? `<span class="label label-success">${d}</span>` : '<span style="color:#000;">Sin asignar</span>';
+                    }
+                },
+                {
+                    data: 'mercado_nombre',
+                    render: function (d) {
+                        return `<span style="color:#000;">${d || '-'}</span>`;
+                    }
+                },
+                {
+                    data: 'fecha_fin_premium',
+                    render: function (d) {
+                        if (!d) return '<span style="color:#000;">Sin fecha</span>';
+                        const fin = new Date(d.replace(' ', 'T'));
+                        const hoy = new Date();
+                        const diffMs = fin - hoy;
+                        const diffDias = Math.ceil(diffMs / (1000 * 60 * 60 * 24));
+                        const fechaStr = d.split(' ')[0];
+
+                        if (diffDias < 0) {
+                            return `<div style="color:#000;">${fechaStr}</div><span class="label label-important">Vencido (${Math.abs(diffDias)}d)</span>`;
+                        } else if (diffDias <= 15) {
+                            return `<div style="color:#000;">${fechaStr}</div><span class="label label-warning">Por vencer (${diffDias}d)</span>`;
+                        } else {
+                            return `<div style="color:#000;">${fechaStr}</div><span class="label label-success">${diffDias} días</span>`;
+                        }
+                    }
+                },
+                {
+                    data: null,
+                    render: function (d, type, row) {
+                        const listaRubros = Array.isArray(row.rubros)
+                            ? row.rubros
+                            : (Array.isArray(row.rubros_obj) ? row.rubros_obj : []);
+                        if (listaRubros.length === 0) return '<span style="color:#000;">-</span>';
+                        return listaRubros.map(r => `<span class="label label-info" style="margin-right:2px;">${r.nombre}</span>`).join(' ');
+                    }
+                },
+                {
+                    data: 'is_activo',
+                    render: function (d, type, row) {
+                        const checked = parseInt(d) === 1 ? 'checked' : '';
+                        return `<input type="checkbox" class="chk-activo-neg" data-id="${row.neg_id}" ${checked}>`;
+                    }
+                }
+            ]
         });
-      })
-      .finally(() => $.unblockUI());
-  }
+
+        $('#tablaNeg').off('click', '.btn-editar-neg').on('click', '.btn-editar-neg', function () {
+            const id = parseInt($(this).data('id'));
+            const neg = self.negocios.find(x => parseInt(x.neg_id) === id);
+            if (neg) self.abrirModalEditar(neg);
+        });
+
+        $('#tablaNeg').off('click', '.btn-logo-neg').on('click', '.btn-logo-neg', function () {
+            const id = parseInt($(this).data('id'));
+            const neg = self.negocios.find(x => parseInt(x.neg_id) === id);
+            if (neg) self.abrirModalLogo(neg);
+        });
+
+        $('#tablaNeg').off('click', '.btn-prop-neg').on('click', '.btn-prop-neg', function () {
+            const id = parseInt($(this).data('id'));
+            const neg = self.negocios.find(x => parseInt(x.neg_id) === id);
+            if (neg) self.abrirModalPropietario(neg);
+        });
+
+        $('#tablaNeg').off('click', '.btn-memb-neg').on('click', '.btn-memb-neg', function () {
+            const id = parseInt($(this).data('id'));
+            const neg = self.negocios.find(x => parseInt(x.neg_id) === id);
+            if (neg && typeof self.abrirModalMembresia === 'function') self.abrirModalMembresia(neg);
+        });
+
+        $('#tablaNeg').off('click', '.btn-reiniciar-neg').on('click', '.btn-reiniciar-neg', function () {
+            const id = parseInt($(this).data('id'));
+            const neg = self.negocios.find(x => parseInt(x.neg_id) === id);
+            if (neg) self.reiniciarNegocio(neg);
+        });
+
+        $('#tablaNeg').off('click', '.btn-eliminar-neg').on('click', '.btn-eliminar-neg', function () {
+            const id = parseInt($(this).data('id'));
+            const neg = self.negocios.find(x => parseInt(x.neg_id) === id);
+            if (neg) self.eliminarNegocio(neg);
+        });
+
+        $('#tablaNeg').off('change', '.chk-activo-neg').on('change', '.chk-activo-neg', function () {
+            const id = parseInt($(this).data('id'));
+            const val = $(this).is(':checked') ? 1 : 0;
+            self.toggleActivoNeg(id, val);
+        });
+    },
+
+    async abrirModalEditar(n) {
+        if ((!this.rubrosOptions || this.rubrosOptions.length === 0) && typeof this.cargarRubros === 'function') {
+            await this.cargarRubros();
+        }
+        if ((!this.mercadosOptions || this.mercadosOptions.length === 0) && typeof this.cargarMercados === 'function') {
+            await this.cargarMercados();
+        }
+
+        const listaRubrosRaw = Array.isArray(n.rubros)
+            ? n.rubros
+            : (Array.isArray(n.rubros_obj) ? n.rubros_obj : []);
+
+        const rubrosSeleccionados = listaRubrosRaw.map(r => {
+            const rId = parseInt(r.rubro_id, 10);
+            const encontrado = (this.rubrosOptions || []).find(opt => parseInt(opt.rubro_id, 10) === rId);
+            return encontrado || { rubro_id: rId, nombre: r.nombre };
+        });
+
+        let mercadoSeleccionado = null;
+        if (n.mercado_id) {
+            const mId = parseInt(n.mercado_id, 10);
+            mercadoSeleccionado = (this.mercadosOptions || []).find(opt => parseInt(opt.mercado_id, 10) === mId) || null;
+        }
+
+        let fechaPrem = '';
+        if (n.fecha_fin_premium) {
+            fechaPrem = String(n.fecha_fin_premium).split(' ')[0];
+        }
+
+        this.formNeg = {
+            neg_id: parseInt(n.neg_id, 10),
+            cod_neg: n.cod_neg || '',
+            nombre: n.nombre || '',
+            puesto: n.puesto || '',
+            mercado_id: mercadoSeleccionado,
+            celular_informes: n.celular_informes || '',
+            direccion: n.direccion || '',
+            img_logo: n.img_logo || '',
+            fecha_fin_premium: fechaPrem,
+            rubros: rubrosSeleccionados
+        };
+
+        $('#modalEditarNeg').modal('show');
+    },
+
+    guardarNeg() {
+        return this.guardarEdicionNegocio();
+    },
+
+    guardarEdicionNegocio() {
+        if (!this.formNeg.nombre || !this.formNeg.nombre.trim()) {
+            apprise('El nombre del negocio es obligatorio');
+            return;
+        }
+
+        const mercadoId = (this.formNeg.mercado_id && typeof this.formNeg.mercado_id === 'object')
+            ? parseInt(this.formNeg.mercado_id.mercado_id, 10)
+            : (parseInt(this.formNeg.mercado_id, 10) || 0);
+
+        const rubrosIds = Array.isArray(this.formNeg.rubros)
+            ? this.formNeg.rubros.map(r => (typeof r === 'object' ? parseInt(r.rubro_id, 10) : parseInt(r, 10))).filter(id => id > 0)
+            : [];
+
+        const payload = {
+            neg_id: parseInt(this.formNeg.neg_id, 10),
+            cod_neg: this.formNeg.cod_neg || '',
+            nombre: this.formNeg.nombre.trim(),
+            puesto: this.formNeg.puesto || '',
+            mercado_id: mercadoId,
+            celular_informes: this.formNeg.celular_informes || '',
+            direccion: this.formNeg.direccion || '',
+            img_logo: this.formNeg.img_logo || '',
+            fecha_fin_premium: this.formNeg.fecha_fin_premium || '',
+            rubros: rubrosIds
+        };
+
+        bloquear('Guardando cambios...');
+        axios.post(apphost + '/neg/editar', payload)
+            .then(r => {
+                if ($.unblockUI) $.unblockUI();
+                if (r.data && r.data.status === 'ok') {
+                    $('#modalEditarNeg').modal('hide');
+                    apprise(r.data.msg || 'Negocio actualizado correctamente');
+                    this.listarNeg();
+                } else {
+                    apprise(r.data.msg || 'Error al editar negocio');
+                }
+            })
+            .catch(() => {
+                if ($.unblockUI) $.unblockUI();
+                apprise('Error de conexión al guardar');
+            });
+    },
+
+    toggleActivoNeg(neg_id, is_activo) {
+        axios.post(apphost + '/neg/activo', { neg_id, is_activo })
+            .then(r => {
+                if (!r.data || r.data.status !== 'ok') {
+                    apprise(r.data.msg || 'Error al actualizar estado');
+                    this.listarNeg();
+                }
+            })
+            .catch(() => {
+                apprise('Error al cambiar estado');
+                this.listarNeg();
+            });
+    },
+
+    reiniciarNegocio(n) {
+        apprise(`¿Está seguro de REINICIAR el negocio "${n.nombre}"? Se eliminarán todos sus productos, categorías y sliders.`, { verify: true }, (r) => {
+            if (!r) return;
+            bloquear('Reiniciando negocio...');
+            axios.post(apphost + '/neg/reiniciar', { neg_id: n.neg_id })
+                .then(res => {
+                    if ($.unblockUI) $.unblockUI();
+                    if (res.data && res.data.status === 'ok') {
+                        apprise('Negocio reiniciado correctamente');
+                        this.listarNeg();
+                    } else {
+                        apprise(res.data.msg || 'No se pudo reiniciar');
+                    }
+                })
+                .catch(() => {
+                    if ($.unblockUI) $.unblockUI();
+                    apprise('Error de conexión al reiniciar');
+                });
+        });
+    },
+
+    eliminarNegocio(n) {
+        apprise(`¿Desea eliminar el negocio "${n.nombre}"?`, { verify: true }, (r) => {
+            if (!r) return;
+            bloquear('Eliminando negocio...');
+            axios.post(apphost + '/neg/eliminar', { neg_id: n.neg_id })
+                .then(res => {
+                    if ($.unblockUI) $.unblockUI();
+                    if (res.data && res.data.status === 'ok') {
+                        this.listarNeg();
+                    } else {
+                        apprise(res.data.msg || 'Error al eliminar');
+                    }
+                })
+                .catch(() => {
+                    if ($.unblockUI) $.unblockUI();
+                    apprise('Error de conexión al eliminar');
+                });
+        });
+    }
 };

@@ -66,21 +66,39 @@ const imagenMethods = {
     });
   },
 
-  abrirSubirImagen() {
+  // ==========================================
+  // MODAL "AGREGAR IMAGEN" (TAB 1: URL | TAB 2: SUBIR)
+  // ==========================================
+  abrirAgregarImagen() {
     this.archivosSeleccionados = [];
     this.previewsTemporales = [];
-    
+    this.limpiarPanelUrlsImagen();
+
     $('#modalImagenes').modal('hide');
-    $('#modalSubirImagen').modal('show');
+
+    // Siempre se abre en el tab 1 (URL)
+    $('#tabsAgregarImagen a:first').tab('show');
+
+    setTimeout(() => {
+      $('#modalAgregarImagen').modal('show');
+    }, 200);
+
+    // Al cerrar el modal se desactiva el pegado desde el portapapeles
+    $('#modalAgregarImagen').off('hidden.agregarImg').on('hidden.agregarImg', function (e) {
+      if (e.target !== this) return;
+      window.onpaste = null;
+    });
 
     const vm = this;
     window.onpaste = function(event) {
       const items = (event.clipboardData || event.originalEvent.clipboardData).items;
+      let seAgregoImagen = false;
       for (let index in items) {
         let item = items[index];
         if (item.kind === 'file') {
           let blob = item.getAsFile();
           if (blob && blob.type.startsWith('image/')) {
+            seAgregoImagen = true;
             if (vm.entidadActual === 'cat' || vm.entidadActual === 'subcat') {
               vm.archivosSeleccionados = [blob];
               vm.previewsTemporales = [{
@@ -98,6 +116,10 @@ const imagenMethods = {
             }
           }
         }
+      }
+      // Si se pegó una imagen, se lleva al usuario al tab "Subir imagen"
+      if (seAgregoImagen) {
+        $('#tabsAgregarImagen a:last').tab('show');
       }
     };
   },
@@ -187,7 +209,7 @@ const imagenMethods = {
     const subirSiguiente = (index) => {
       if (index >= archivos.length) {
         desbloquearUI();
-        $('#modalSubirImagen').modal('hide');
+        $('#modalAgregarImagen').modal('hide');
         
         if (this.entidadActual === 'cat') {
           this.cargarTodo();
@@ -276,55 +298,8 @@ const imagenMethods = {
     $('#modalVerImagenFull').modal('show');
   },
 
-  abrirPegarImagen() {
-    this.urlImagenPegar = '';
-    $('#modalImagenes').modal('hide');
-    setTimeout(() => {
-      $('#modalPegarImagen').modal('show');
-    }, 200);
-  },
-
-  guardarImagenDesdeURL() {
-    if (!this.urlImagenPegar) {
-      return apprise('Pega una URL válida');
-    }
-
-    bloquearUI('Guardando URL...');
-    
-    let urlPhp = `${this.apphost}/xoxo/reg_img/crear_url`;
-    let payload = { url: this.urlImagenPegar, item: this.itemActual };
-
-    if (this.entidadActual === 'cat') {
-      urlPhp = `${this.apphost}/xoxo/reg_cat/actualizar_url_img`;
-      payload = { cat_pag_web_id: this.itemActual, url_img: this.urlImagenPegar };
-    } else if (this.entidadActual === 'subcat') {
-      urlPhp = `${this.apphost}/xoxo/reg_subcat/actualizar_url_img`;
-      payload = { subcat_pag_web_id: this.itemActual, url_img: this.urlImagenPegar };
-    }
-
-    axios.post(urlPhp, payload)
-      .then(() => {
-        $('#modalPegarImagen').modal('hide');
-        setTimeout(() => {
-          if (this.entidadActual === 'cat') {
-            this.cargarTodo();
-            if (this.dtCat) this.renderTablaCat();
-            this.verImagenesCategoria(this.itemActual);
-          } else if (this.entidadActual === 'subcat') {
-            this.cargarTodo();
-            if (this.dtSubcat) this.renderTablaSubcatModal();
-            this.verImagenesSubcategoria(this.itemActual);
-          } else {
-            this.refrescarItems();
-            this.verImagenes(this.itemActual);
-          }
-        }, 200);
-      })
-      .finally(() => desbloquearUI());
-  },
-
   // ==========================================
-  // ZONA "INGRESE LA URL DE LA IMAGEN" (debajo de la lista)
+  // TAB 1 "INGRESAR URL DE LA IMAGEN"
   // ==========================================
   limpiarPanelUrlsImagen() {
     this.urlImagenTmp = '';
@@ -412,6 +387,10 @@ const imagenMethods = {
           return;
         }
         if (alExito) alExito();
+
+        // Se cierra el modal "Agregar imagen" y se vuelve a la lista de imágenes
+        $('#modalAgregarImagen').modal('hide');
+
         apprise(entidad === 'item' ? `${ok} imagen(es) agregada(s)` : 'Imagen actualizada correctamente');
 
         if (entidad === 'cat') {

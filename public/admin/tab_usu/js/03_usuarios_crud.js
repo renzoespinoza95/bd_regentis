@@ -1,6 +1,9 @@
 const usuariosCrudMixin = {
   methods: {
-    obtenerUsuarios() {  
+    obtenerUsuarios() {
+      if ($.fn.DataTable.isDataTable('#tablaUsuarios')) {
+        $('#tablaUsuarios').DataTable().destroy();
+      }
       axios.get(this.apphost + '/usuario/listar')
         .then(r => {
           this.usuarios = r.data;
@@ -13,6 +16,19 @@ const usuariosCrudMixin = {
     getTipoDescripcion(id) {
       const t = this.tipousuarios.find(x => x.tipoxusu_id == id);
       return t ? t.descripcion : '';
+    },
+    getBadgeTipoUsuarioStyle(id) {
+      const tipoId = parseInt(id, 10);
+      const desc = (this.getTipoDescripcion(id) || '').toLowerCase();
+      const baseStyle = 'color: #fff; padding: 4px 8px; border-radius: 4px; font-size: 11px; font-weight: 600;';
+
+      if (tipoId === 1 || desc.includes('visitante')) {
+        return `background: linear-gradient(135deg, #16a34a 0%, #15803d 100%); ${baseStyle}`;
+      }
+      if (tipoId === 2 || desc.includes('propietario')) {
+        return `background: linear-gradient(135deg, #f97316 0%, #ea580c 100%); ${baseStyle}`;
+      }
+      return null;
     },
     initDataTable(sel) {
       this.$nextTick(() => {

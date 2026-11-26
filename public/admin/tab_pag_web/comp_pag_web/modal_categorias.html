@@ -1,37 +1,3 @@
-<!-- MODAL LISTAR CATEGORIAS -->
-<div id="modalCategorias" class="modal hide fade fullscreen">
-  <div class="modal-header">
-    <button type="button" class="close" data-dismiss="modal">×</button>
-    <h3>Categorías</h3>
-  </div>
-
-  <div class="modal-body">
-    <table id="tablaCat" class="table table-bordered table-condensed" style="width: 100%; background: #ffffff;">
-      <thead>
-        <tr>
-          <th>ID</th>
-          <th style="width: 70px; text-align: center;">Vista</th>
-          <th>Titulo</th>
-          <th>Clave</th>
-          <th style="width: 70px; text-align: center;">Visible</th>
-          <th>Acciones</th>
-        </tr>
-      </thead>
-      <tbody></tbody>
-    </table>
-  </div>
-
-  <div class="modal-footer" style="text-align: left;">
-    <button class="btn btn-success" @click="abrirCrearCategoria">
-      <i class="icon-plus icon-white"></i> Agregar Categoría
-    </button>
-    <button class="btn btn-warning" @click="abrirCategorias" title="Actualizar imágenes">
-      <i class="icon-refresh"></i> <span style="color: yellow; font-weight: bold;">imagen</span>
-    </button>
-    <button class="btn" data-dismiss="modal">Cerrar</button>
-  </div>
-</div>
-
 <!-- MODAL CREAR CATEGORIA -->
 <div id="modalCrearCategoria" class="modal hide fade fullscreen">
   <div class="modal-header">

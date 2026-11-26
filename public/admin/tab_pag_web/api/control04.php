@@ -38,6 +38,7 @@ Flight::route('GET /xoxo/reg_img/listar', function(){
 });
 
 // 18. Crear Imagen (Subida a Bunny CDN)
+//     clave_txt: se genera automáticamente ("txt_" + 6 caracteres) si no se envía
 Flight::route('POST /xoxo/reg_img/crear', function(){
     include DEFINITION;
     autentificar_administrador();
@@ -69,18 +70,22 @@ Flight::route('POST /xoxo/reg_img/crear', function(){
 
         $url = rtrim(BUNNY_CDN_BASE, '/') . '/' . SLIDER_DIR . '/' . $filename;
 
+        $clave_txt = clave_txt_o_generar($_POST['clave_txt'] ?? '', 'reg_pag_item_img', $item);
+
         DB::insert('reg_pag_item_img', [
+            'clave_txt'       => $clave_txt,
             'item_pag_web_id' => $item,
             'url_img'         => $url
         ]);
 
-        Flight::json(['status'=>'ok','url'=>$url]);
+        Flight::json(['status'=>'ok','url'=>$url,'clave_txt'=>$clave_txt]);
     } catch(Exception $e){
         Flight::json(['status'=>'error','msg'=>$e->getMessage()]);
     }
 });
 
 // 19. Crear Imagen mediante URL directa pegada
+//     clave_txt: se genera automáticamente ("txt_" + 6 caracteres) si no se envía
 Flight::route('POST /xoxo/reg_img/crear_url', function(){
     include DEFINITION;
     autentificar_administrador();
@@ -92,15 +97,23 @@ Flight::route('POST /xoxo/reg_img/crear_url', function(){
         return;
     }
 
-    DB::insert('reg_pag_item_img', [
-        'item_pag_web_id' => $d['item'],
-        'url_img'         => trim($d['url'])
-    ]);
+    try {
+        $clave_txt = clave_txt_o_generar($d['clave_txt'] ?? '', 'reg_pag_item_img', $d['item']);
 
-    Flight::json(['status'=>'ok']);
+        DB::insert('reg_pag_item_img', [
+            'clave_txt'       => $clave_txt,
+            'item_pag_web_id' => $d['item'],
+            'url_img'         => trim($d['url'])
+        ]);
+
+        Flight::json(['status'=>'ok','clave_txt'=>$clave_txt]);
+    } catch (Exception $e) {
+        Flight::json(['status'=>'error','msg'=>$e->getMessage()]);
+    }
 });
 
 // 🟢 NUEVO: Crear imagen desde URL (Worker / Flask) para Ítems
+//     clave_txt: se genera automáticamente ("txt_" + 6 caracteres) si no se envía
 Flight::route('POST /xoxo/reg_img/crear_desde_url', function () {
     include DEFINITION;
     autentificar_administrador();
@@ -116,7 +129,10 @@ Flight::route('POST /xoxo/reg_img/crear_desde_url', function () {
     }
 
     try {
+        $clave_txt = clave_txt_o_generar($data['clave_txt'] ?? '', 'reg_pag_item_img', $item_pag_web_id);
+
         DB::insert('reg_pag_item_img', [
+            'clave_txt'       => $clave_txt,
             'item_pag_web_id' => $item_pag_web_id,
             'url_img'         => $url_img,
             'is_visible'      => 1,
@@ -126,7 +142,8 @@ Flight::route('POST /xoxo/reg_img/crear_desde_url', function () {
         Flight::json([
             'success'   => true,
             'img_id'    => DB::insertId(),
-            'url_img'   => $url_img
+            'url_img'   => $url_img,
+            'clave_txt' => $clave_txt
         ]);
 
     } catch (Exception $e) {
