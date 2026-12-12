@@ -1,0 +1,28 @@
+<div id="modalAjusteInv" class="modal hide fade" tabindex="-1">
+  <div class="modal-header">
+    <button type="button" class="close" data-dismiss="modal">×</button>
+    <h3>Ajuste de Inventario</h3>
+  </div>
+  <div class="modal-body">
+    <p><strong>Producto:</strong> [[ ajuste.producto ]]</p>
+    <p><strong>Stock actual:</strong> [[ ajuste.stock_actual ]]</p>
+
+    <div class="control-group">
+      <label>Stock real (conteo físico)</label>
+      <div class="controls">
+        <input type="number" min="0" step="1" v-model.number="ajuste.stock_real">
+      </div>
+    </div>
+
+    <div v-if="ajuste.stock_real !== null && ajuste.stock_real !== ''" style="margin-top:10px;">
+      <strong>Diferencia:</strong>
+      <span v-if="diferencia > 0" style="color:green;">+[[ diferencia ]] (ENTRADA)</span>
+      <span v-else-if="diferencia < 0" style="color:red;">[[ diferencia ]] (SALIDA)</span>
+      <span v-else>0 (sin cambios)</span>
+    </div>
+  </div>
+  <div class="modal-footer">
+    <button class="btn btn-primary" @click="guardarAjuste">Guardar ajuste</button>
+    <button class="btn" data-dismiss="modal">Cancelar</button>
+  </div>
+</div>

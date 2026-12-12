@@ -299,51 +299,5 @@ const rubrosMethods = {
           this.listarRubrosNeg();
         });
     });
-  },
-  abrirModalLogo(n){
-    this.logoNeg = {
-      neg_id: parseInt(n.neg_id, 10),
-      preview: n.img_logo || '',
-      file: null,
-      nueva_preview: ''
-    };
-    $('#modalLogoNeg').modal('show');
-  },
-  onSelectLogo(e){
-    const file = e.target.files[0];
-    if(!file) return;
-    this.logoNeg.file = file;
-    this.logoNeg.nueva_preview = URL.createObjectURL(file);
-  },
-  subirLogo(){
-    apprise('Todavía no implementado 😏');
-  },
-  logoDefecto(){
-    this.bloquear('Actualizando logo...');
-    axios.post(`${this.apphost}/QQvN/neg/logo/defecto`, { neg_id: this.logoNeg.neg_id })
-      .then(r=>{
-        if(r.data.status=='ok'){
-          this.logoNeg.preview = r.data.img_logo;
-          apprise('Logo actualizado');
-        }
-      })
-      .finally(()=>{
-        $.unblockUI();
-        this.listarNeg();
-      });
-  },
-  logoRandom(){
-    this.bloquear('Generando logo random...');
-    axios.post(`${this.apphost}/QQvN/neg/logo/random`, { neg_id: this.logoNeg.neg_id })
-      .then(r=>{
-        if(r.data.status=='ok'){
-          this.logoNeg.preview = r.data.img_logo;
-          apprise('Logo random aplicado');
-        }
-      })
-      .finally(()=>{
-        $.unblockUI();
-        this.listarNeg();
-      });
   }
 };

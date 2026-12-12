@@ -14,7 +14,9 @@ const itemMethods = {
       
       if (negRes.data && negRes.data.status === 'ok') {
         this.negId = negRes.data.neg_id;
-        this.nombreNegocio = negRes.data.nombre;
+        this.codNeg = (negRes.data.cod_neg || '').trim();
+        this.nombreNegocio = negRes.data.nombre || '';
+        this.slugNegocio = (negRes.data.slug || '').trim();
       }
 
       if (!this.catSeleccionada) {

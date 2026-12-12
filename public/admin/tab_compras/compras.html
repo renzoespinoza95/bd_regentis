@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+{{> head}}
+</head>
+<body>
+
+  <div class="container" id="appCompra">
+    <h2>({{neg_id}}) Compras e inventario</h2>
+
+    <ul class="nav nav-tabs">
+      <li :class="{ active: vista === 'compras' }">
+        <a href="#" @click.prevent="cambiarVista('compras')"><i class="icon-shopping-cart"></i> Compras</a>
+      </li>
+      <li :class="{ active: vista === 'inventario' }">
+        <a href="#" @click.prevent="cambiarVista('inventario')"><i class="icon-th-list"></i> Inventario</a>
+      </li>
+      <li :class="{ active: vista === 'movimientos' }">
+        <a href="#" @click.prevent="cambiarVista('movimientos')"><i class="icon-random"></i> Movimientos</a>
+      </li>
+    </ul>
+
+    {{> tabla_compras}}
+    {{> tabla_inventario}}
+    {{> tabla_movimientos}}
+
+    {{> modal_crear}}
+    {{> modal_editar}}
+    {{> modal_detalle}}
+    {{> modal_add_items}}
+    {{> modal_proveedor}}
+    {{> modal_reporte_fechas}}
+    {{> modal_detalle_inv}}
+    {{> modal_ajuste_inv}}
+    {{> modal_limites_inv}}
+
+    {{{footer_html}}}
+  </div>
+
+  {{> scripts}}
+
+  {{! El menú flotante va al final: es position:fixed y necesita que apphost/Vue ya estén cargados }}
+  {{{menu_html}}}
+</body>
+</html>

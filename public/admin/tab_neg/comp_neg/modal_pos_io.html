@@ -1,0 +1,154 @@
+{{=<% %>=}}
+<!-- Modal Exportación / Importación POS -->
+<div id="modalPosExportImport" class="modal hide fade fullscreen" tabindex="-1">
+  <div class="modal-header">
+    <button type="button" class="close" data-dismiss="modal">×</button>
+    <h3><i class="fa fa-exchange"></i> Exportación / Importación POS</h3>
+    <div style="margin-top:6px; color:#aaa;">
+      Negocio: <b>{{ negPosIO.nombre }}</b>
+      <span class="label label-inverse" v-if="negPosIO.neg_id">#{{ negPosIO.neg_id }}</span>
+      <span class="label label-info" v-if="negPosIO.cod_neg" style="margin-left:4px;">cod_neg: {{ negPosIO.cod_neg }}</span>
+      <span class="label label-important" v-else style="margin-left:4px;">Sin cod_neg</span>
+      <span class="label label-warning" style="margin-left:4px;">Módulo POS</span>
+    </div>
+  </div>
+
+  <div class="modal-body">
+    <ul class="nav nav-tabs" style="margin-bottom: 15px;">
+      <li :class="{ active: posIOTab === 'exportar' }">
+        <a href="javascript:void(0)" @click="posIOTab = 'exportar'">
+          <i class="fa fa-download"></i> Exportación
+        </a>
+      </li>
+      <li :class="{ active: posIOTab === 'importar' }">
+        <a href="javascript:void(0)" @click="posIOTab = 'importar'">
+          <i class="fa fa-upload"></i> Importación
+        </a>
+      </li>
+    </ul>
+
+    <div class="tab-content">
+      <!-- ===================================================== -->
+      <!-- TAB 1: EXPORTACIÓN POS                                -->
+      <!-- ===================================================== -->
+      <div class="tab-pane" :class="{ active: posIOTab === 'exportar' }">
+        <div class="well" style="padding: 10px 15px; margin-bottom: 12px; background: transparent;">
+          <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px;">
+            <div style="display: flex; flex-wrap: wrap; gap: 6px; align-items: center;">
+              <button type="button" class="btn btn-success btn-small" @click="descargarJsonPos" :disabled="!posExportTexto || posExportCargando || !posExportValido">
+                <i class="fa fa-download"></i> Descargar JSON POS
+              </button>
+              <button type="button" class="btn btn-info btn-small" @click="copiarJsonPos" :disabled="!posExportTexto || posExportCargando || !posExportValido">
+                <i class="fa fa-copy"></i> Copiar JSON
+              </button>
+              <button type="button" class="btn btn-small" @click="cargarExportPos" :disabled="posExportCargando">
+                <i class="fa fa-refresh"></i> Actualizar
+              </button>
+            </div>
+
+            <div style="display: flex; flex-wrap: wrap; gap: 6px; align-items: center;">
+              <span class="label label-warning">Cat. POS: {{ resumenPosExport.categorias }}</span>
+              <span class="label label-info">Subcat. POS: {{ resumenPosExport.subcategorias }}</span>
+              <span class="label label-success">Prod. POS: {{ resumenPosExport.productos }}</span>
+              <span class="label label-inverse">Imágenes POS: {{ resumenPosExport.imagenes }}</span>
+            </div>
+          </div>
+        </div>
+
+        <div v-if="posExportError" class="alert alert-error">
+          {{ posExportError }}
+        </div>
+
+        <div style="margin-bottom: 6px; font-size: 12px; opacity: 0.85;">
+          Archivo JSON generado únicamente con las categorías, subcategorías, productos e imágenes del POS de este negocio (identificador <code>cod_neg</code>: <b>{{ negPosIO.cod_neg || 'sin asignar' }}</b>):
+        </div>
+
+        <textarea
+          readonly
+          v-model="posExportTexto"
+          style="width: 100%; height: 48vh; font-family: monospace; font-size: 12px; box-sizing: border-box; resize: vertical;"
+          placeholder="Generando JSON de POS..."
+        ></textarea>
+      </div>
+
+      <!-- ===================================================== -->
+      <!-- TAB 2: IMPORTACIÓN POS                                -->
+      <!-- ===================================================== -->
+      <div class="tab-pane" :class="{ active: posIOTab === 'importar' }">
+        <div class="alert alert-info" style="margin-bottom: 12px;">
+          <b>Importación exclusiva de POS:</b> Puedes cargar un archivo JSON de solo POS o un JSON completo (con <code>web</code>, <code>pos</code> y <code>sliders</code>); el sistema extraerá e importará <b>únicamente la parte de POS</b> siempre que el campo <code>cod_neg</code> coincida con <b>{{ negPosIO.cod_neg || 'sin asignar' }}</b>.
+        </div>
+
+        <div class="well" style="padding: 10px 15px; margin-bottom: 12px; background: transparent;">
+          <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px;">
+            <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px;">
+              <input
+                ref="inputArchivoPosImport"
+                type="file"
+                accept=".json,application/json"
+                @change="onFileChangePosImport"
+                style="margin: 0;"
+              >
+              <button type="button" class="btn btn-small" @click="limpiarImportPos" v-if="posImportTexto || posImportNombreArchivo">
+                <i class="fa fa-eraser"></i> Limpiar
+              </button>
+            </div>
+
+            <div v-if="posImportInfo.valido" style="display: flex; flex-wrap: wrap; gap: 6px; align-items: center;">
+              <span class="label label-success" v-if="posImportInfo.coincideCodNeg">
+                <i class="fa fa-check"></i> cod_neg: {{ posImportInfo.cod_neg }}
+              </span>
+              <span class="label" :class="posImportInfo.esCompleto ? 'label-info' : 'label-success'">
+                {{ posImportInfo.esCompleto ? 'JSON Completo (solo se usará POS)' : 'JSON Solo POS' }}
+              </span>
+              <span class="label label-warning">Cat. POS: {{ posImportInfo.categorias }}</span>
+              <span class="label label-info">Subcat. POS: {{ posImportInfo.subcategorias }}</span>
+              <span class="label label-success">Prod. POS: {{ posImportInfo.productos }}</span>
+              <span class="label label-inverse">Imágenes: {{ posImportInfo.imagenes }}</span>
+            </div>
+          </div>
+        </div>
+
+        <div v-if="posImportError" class="alert alert-error" style="margin-bottom: 12px;">
+          {{ posImportError }}
+        </div>
+
+        <div v-if="posImportResumen" class="alert alert-success" style="margin-bottom: 12px;">
+          <b><i class="fa fa-check-circle"></i> Resultado de la importación POS:</b>
+          <div style="margin-top: 6px; display: flex; flex-wrap: wrap; gap: 8px;">
+            <span class="label label-success" v-for="(valor, clave) in posImportResumen" :key="clave">
+              {{ clave }}: {{ valor }}
+            </span>
+          </div>
+        </div>
+
+        <div style="margin-bottom: 6px; font-size: 12px; opacity: 0.85;">
+          Contenido JSON a importar (puedes seleccionar un archivo <code>.json</code> arriba o pegar el contenido aquí):
+        </div>
+
+        <textarea
+          v-model="posImportTexto"
+          @input="analizarJsonPosImport"
+          style="width: 100%; height: 40vh; font-family: monospace; font-size: 12px; box-sizing: border-box; resize: vertical;"
+          placeholder='Pega aquí el JSON de POS con "cod_neg" y la propiedad "pos": [ ... ]'
+        ></textarea>
+
+        <div style="margin-top: 12px;">
+          <button
+            type="button"
+            class="btn btn-primary"
+            @click="importarJsonPos"
+            :disabled="!posImportInfo.valido || !posImportInfo.coincideCodNeg"
+          >
+            <i class="fa fa-upload"></i> Procesar e Importar POS
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-footer" style="text-align: left !important;">
+    <button class="btn" data-dismiss="modal">Cerrar</button>
+  </div>
+</div>
+<%={{ }}=%>

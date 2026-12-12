@@ -1,0 +1,43 @@
+<div id="modalDetalleInv" class="modal hide fade modal-wide" tabindex="-1">
+  <div class="modal-header">
+    <button type="button" class="close" data-dismiss="modal">×</button>
+    <h3>Detalle de Inventario</h3>
+  </div>
+  <div class="modal-body">
+    <p><strong>Producto:</strong> [[ invSel.producto ]]</p>
+    <p>
+      <strong>Stock:</strong> [[ invSel.stock_actual ]] &nbsp;|&nbsp;
+      <strong>Mínimo:</strong> [[ invSel.stock_min ]] &nbsp;|&nbsp;
+      <strong>Máximo:</strong> [[ invSel.stock_max ]]
+    </p>
+
+    <h4>Movimientos</h4>
+    <div style="max-height:340px; overflow-y:auto;">
+      <table class="table table-bordered table-condensed">
+        <thead>
+          <tr>
+            <th>Fecha</th><th>Tipo</th><th>Origen</th><th>Cantidad</th>
+            <th>Precio</th><th>Stock</th><th>Referencia</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="m in invMovs" :key="m.inventario_movimiento_id">
+            <td>[[ formatearFechaHora(m.fecha) ]]</td>
+            <td><span class="label" :class="claseTipo(m.tipo)">[[ m.tipo ]]</span></td>
+            <td>[[ m.origen ]]</td>
+            <td>[[ m.cantidad ]]</td>
+            <td>[[ dinero(m.precio_unitario) ]]</td>
+            <td>[[ m.stock_resultante ]]</td>
+            <td>[[ referenciaTexto(m) ]]</td>
+          </tr>
+          <tr v-if="invMovs.length === 0">
+            <td colspan="7" class="muted" style="text-align:center;">Sin movimientos.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+  <div class="modal-footer">
+    <button class="btn" data-dismiss="modal">Cerrar</button>
+  </div>
+</div>

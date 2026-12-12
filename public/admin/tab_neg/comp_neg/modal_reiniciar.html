@@ -1,0 +1,73 @@
+{{=<% %>=}}
+<!-- Modal Reiniciar Datos del Negocio -->
+<div id="modalReiniciarNeg" class="modal hide fade" tabindex="-1">
+  <div class="modal-header">
+    <button type="button" class="close" data-dismiss="modal">×</button>
+    <h3><i class="icon-refresh"></i> Reiniciar Negocio</h3>
+  </div>
+
+  <div class="modal-body">
+    <div style="margin-bottom: 12px;">
+      Negocio: <b>{{ negReiniciar.nombre }}</b>
+      <span class="label label-inverse" v-if="negReiniciar.neg_id">#{{ negReiniciar.neg_id }}</span>
+    </div>
+
+    <div class="alert alert-warning" style="margin-bottom: 14px;">
+      Selecciona los módulos en los que deseas aplicar <b>soft delete</b> (<code>borrado_el = NOW()</code>):
+    </div>
+
+    <div style="margin-bottom: 10px;">
+      <a href="javascript:void(0)" @click="seleccionarTodosReiniciar(true)" style="font-size: 12px;">Marcar todos</a>
+      <span style="margin: 0 6px; color: #999;">|</span>
+      <a href="javascript:void(0)" @click="seleccionarTodosReiniciar(false)" style="font-size: 12px;">Desmarcar todos</a>
+    </div>
+
+    <div class="well" style="padding: 12px 15px; margin-bottom: 0; background: transparent;">
+      <label class="checkbox" style="margin-bottom: 12px; cursor: pointer;">
+        <input type="checkbox" v-model="reiniciarForm.pos">
+        <b>POS</b>
+        <span class="badge badge-warning" style="margin-left: 6px;">
+          Cat: {{ negReiniciar.total_cat_pos || 0 }} | Sub: {{ negReiniciar.total_subcat_pos || 0 }} | Prod: {{ negReiniciar.total_items_pos || 0 }}
+        </span>
+        <div style="font-size: 11px; color: #777; margin-top: 2px;">
+          Aplica soft delete a categorías, subcategorías, productos, imágenes, ventas, compras, proveedores, clientes (conservando Público General) y limpia inventario POS.
+        </div>
+      </label>
+
+      <label class="checkbox" style="margin-bottom: 12px; cursor: pointer;">
+        <input type="checkbox" v-model="reiniciarForm.web">
+        <b>Web</b>
+        <span class="badge badge-info" style="margin-left: 6px;">
+          Cat: {{ negReiniciar.total_cat_web || 0 }} | Sub: {{ negReiniciar.total_subcat_web || 0 }} | Ítems: {{ negReiniciar.total_items_web || 0 }}
+        </span>
+        <div style="font-size: 11px; color: #777; margin-top: 2px;">
+          Aplica soft delete a categorías web, subcategorías web e ítems web del negocio.
+        </div>
+      </label>
+
+      <label class="checkbox" style="margin-bottom: 0; cursor: pointer;">
+        <input type="checkbox" v-model="reiniciarForm.sliders">
+        <b>Sliders</b>
+        <span class="badge badge-success" style="margin-left: 6px;">
+          Sliders: {{ negReiniciar.total_sliders || 0 }}
+        </span>
+        <div style="font-size: 11px; color: #777; margin-top: 2px;">
+          Aplica soft delete a todos los sliders registrados del negocio.
+        </div>
+      </label>
+    </div>
+  </div>
+
+  <div class="modal-footer" style="text-align: left !important;">
+    <button
+      type="button"
+      class="btn btn-danger"
+      @click="confirmarReiniciarNegocio"
+      :disabled="!reiniciarForm.pos && !reiniciarForm.web && !reiniciarForm.sliders"
+    >
+      <i class="icon-refresh icon-white"></i> Reiniciar seleccionados
+    </button>
+    <button type="button" class="btn" data-dismiss="modal">Cancelar</button>
+  </div>
+</div>
+<%={{ }}=%>

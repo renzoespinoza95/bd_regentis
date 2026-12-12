@@ -3,6 +3,7 @@
 //    Acepta el formato de json_plantilla (web / pos / sliders).
 //    Es una sincronización aditiva: crea lo que no existe y actualiza lo que ya existe
 //    (los valores null del JSON no pisan datos guardados). Todo ocurre en una transacción.
+//    Valida estrictamente que el cod_neg del JSON coincida con el cod_neg del negocio actual.
 //
 //    clave_txt en tablas hijas: imágenes web, vídeos web, imágenes POS, sliders y
 //    subcategorías POS se identifican primero por clave_txt y, si no se encuentran,
@@ -101,6 +102,30 @@ function imp_clave_nueva($tabla, $alcance, $claveJson){
     return imp_generar_clave($tabla, $alcance);
 }
 
+// Extrae cod_neg desde la raíz del JSON, negocio.cod_neg o contenido.cod_neg
+function imp_extraer_cod_neg($contenido, $data = array()){
+    if (is_array($contenido)) {
+        if (isset($contenido['cod_neg']) && trim((string)$contenido['cod_neg']) !== '') {
+            return trim((string)$contenido['cod_neg']);
+        }
+        if (isset($contenido['negocio']) && is_array($contenido['negocio']) && isset($contenido['negocio']['cod_neg']) && trim((string)$contenido['negocio']['cod_neg']) !== '') {
+            return trim((string)$contenido['negocio']['cod_neg']);
+        }
+        if (isset($contenido['contenido']) && is_array($contenido['contenido'])) {
+            if (isset($contenido['contenido']['cod_neg']) && trim((string)$contenido['contenido']['cod_neg']) !== '') {
+                return trim((string)$contenido['contenido']['cod_neg']);
+            }
+            if (isset($contenido['contenido']['negocio']) && is_array($contenido['contenido']['negocio']) && isset($contenido['contenido']['negocio']['cod_neg']) && trim((string)$contenido['contenido']['negocio']['cod_neg']) !== '') {
+                return trim((string)$contenido['contenido']['negocio']['cod_neg']);
+            }
+        }
+    }
+    if (is_array($data) && isset($data['cod_neg']) && trim((string)$data['cod_neg']) !== '') {
+        return trim((string)$data['cod_neg']);
+    }
+    return '';
+}
+
 // ---------------------------------------------------------------------------
 
 Flight::route('POST /xoxo/arbol_contenido/importar', function(){
@@ -113,6 +138,18 @@ Flight::route('POST /xoxo/arbol_contenido/importar', function(){
 
         if ($neg_id <= 0) {
             Flight::json(['status' => 'error', 'msg' => 'No se pudo determinar el negocio (neg_id)']);
+            return;
+        }
+
+        $negRow = DB::queryFirstRow("SELECT neg_id, cod_neg FROM reg_neg WHERE neg_id = %i", $neg_id);
+        if (!$negRow) {
+            Flight::json(['status' => 'error', 'msg' => 'El negocio actual no existe en la base de datos']);
+            return;
+        }
+
+        $codNegActual = trim((string)($negRow['cod_neg'] ?? ''));
+        if ($codNegActual === '' || $codNegActual === '0') {
+            Flight::json(['status' => 'error', 'msg' => 'El negocio actual no tiene un cod_neg válido asignado.']);
             return;
         }
 
@@ -133,6 +170,21 @@ Flight::route('POST /xoxo/arbol_contenido/importar', function(){
 
         if (!$contenido || !is_array($contenido)) {
             Flight::json(['status' => 'error', 'msg' => 'JSON inválido o vacío']);
+            return;
+        }
+
+        // Validación estricta de coincidencia de cod_neg
+        $codNegJson = imp_extraer_cod_neg($contenido, $data);
+        if ($codNegJson === '' || $codNegJson === '0') {
+            Flight::json(['status' => 'error', 'msg' => 'El JSON no contiene el identificador cod_neg (en la raíz ni en negocio.cod_neg).']);
+            return;
+        }
+
+        if (strcasecmp($codNegJson, $codNegActual) !== 0) {
+            Flight::json([
+                'status' => 'error',
+                'msg'    => "El cod_neg del JSON ($codNegJson) no coincide con el cod_neg del negocio actual ($codNegActual)."
+            ]);
             return;
         }
 

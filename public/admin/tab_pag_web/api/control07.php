@@ -114,10 +114,18 @@ Flight::route('GET /xoxo/arbol_contenido/obtener', function(){
         include DEFINITION;
         autentificar_administrador();
         global $administrador_actual;
-        $neg_id = (int)($administrador_actual['neg_id'] ?? 0);
 
-        // Consultar información básica del negocio
-        $negocio = DB::queryFirstRow("SELECT neg_id, nombre, slug, img_logo, celular_informes FROM reg_neg WHERE neg_id = %i", $neg_id);
+        $neg_id_query = (int)(Flight::request()->query['neg_id'] ?? 0);
+        $neg_id = $neg_id_query > 0 ? $neg_id_query : (int)($administrador_actual['neg_id'] ?? 0);
+
+        if ($neg_id <= 0) {
+            Flight::json(['status' => 'error', 'msg' => 'neg_id inválido'], 400);
+            return;
+        }
+
+        // Consultar información básica del negocio (incluyendo cod_neg)
+        $negocio = DB::queryFirstRow("SELECT neg_id, cod_neg, nombre, slug, img_logo, celular_informes FROM reg_neg WHERE neg_id = %i", $neg_id);
+        $cod_neg = trim((string)($negocio['cod_neg'] ?? ''));
 
         // ---------------- WEB ----------------
         $categoriasWeb = DB::query("SELECT * FROM reg_cat_pag_web WHERE neg_id = %i AND (is_visible = 1 OR is_visible IS NULL) ORDER BY cat_pag_web_id DESC", $neg_id);
@@ -224,10 +232,11 @@ Flight::route('GET /xoxo/arbol_contenido/obtener', function(){
         }
 
         Flight::json([
-            'status' => 'ok',
+            'status'  => 'ok',
+            'cod_neg' => $cod_neg,
             'negocio' => $negocio,
-            'web' => $arbolWeb,
-            'pos' => $arbolPos,
+            'web'     => $arbolWeb,
+            'pos'     => $arbolPos,
             'sliders' => $sliders
         ]);
 

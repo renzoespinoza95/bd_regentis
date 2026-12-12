@@ -1,0 +1,17 @@
+{{! Variables de entorno globales: apphost, varhost, dt_language, cabecera JWT de axios }}
+{{{env_html}}}
+
+<script>
+  if (typeof VueSelect !== 'undefined' && VueSelect.VueSelect) {
+    Vue.component('v-select', VueSelect.VueSelect);
+  }
+</script>
+
+<script src="{{{varhost}}}/public/admin/tab_compras/js/01_state.js?v={{version}}"></script>
+<script src="{{{varhost}}}/public/admin/tab_compras/js/02_ui_helpers.js?v={{version}}"></script>
+<script src="{{{varhost}}}/public/admin/tab_compras/js/03_compras.js?v={{version}}"></script>
+<script src="{{{varhost}}}/public/admin/tab_compras/js/04_items.js?v={{version}}"></script>
+<script src="{{{varhost}}}/public/admin/tab_compras/js/05_inventario.js?v={{version}}"></script>
+<script src="{{{varhost}}}/public/admin/tab_compras/js/06_movimientos.js?v={{version}}"></script>
+<script src="{{{varhost}}}/public/admin/tab_compras/js/07_reportes.js?v={{version}}"></script>
+<script src="{{{varhost}}}/public/admin/tab_compras/js/08_main.js?v={{version}}"></script>

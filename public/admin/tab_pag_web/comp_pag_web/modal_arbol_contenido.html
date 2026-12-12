@@ -203,35 +203,75 @@
 
       <!-- TAB 2: VISOR JSON LIMPIO CON BOTÓN DE COPIA Y DESCARGA -->
       <div class="tab-pane" id="tabArbolJson">
-        <div style="margin-bottom: 10px; text-align: right;">
-          <button class="btn btn-warning btn-small" @click="copiarJsonArbol" style="margin-right: 5px;">
-            <i class="icon-copy"></i> Copiar JSON al Portapapeles
-          </button>
-          <button class="btn btn-success btn-small" @click="descargarJsonArbol">
-            <i class="icon-download-alt"></i> Descargar JSON
-          </button>
+        <div style="margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center;">
+          <div style="font-size: 12px;">
+            <span v-if="codNegDefinido" style="color: #00d0ff;">
+              Código de negocio (<code>cod_neg</code>): <strong v-text="codNeg"></strong>
+            </span>
+            <span v-else style="color: #ee5f5b;">
+              <i class="icon-warning-sign"></i> El negocio actual no tiene <code>cod_neg</code> asignado.
+            </span>
+          </div>
+          <div>
+            <button class="btn btn-warning btn-small" @click="copiarJsonArbol" :disabled="!codNegDefinido" style="margin-right: 5px;">
+              <i class="icon-copy"></i> Copiar JSON al Portapapeles
+            </button>
+            <button class="btn btn-success btn-small" @click="descargarJsonArbol" :disabled="!codNegDefinido">
+              <i class="icon-download-alt"></i> Descargar JSON
+            </button>
+          </div>
         </div>
         <textarea id="txtJsonArbolViewer" readonly style="width: 100%; height: 400px; background: #111; color: #00ff00; font-family: monospace; font-size: 12px; border: 1px solid #333; resize: vertical;" v-text="arbolJsonLimpio"></textarea>
       </div>
 
       <!-- TAB 3: IMPORTACIÓN DE JSON -->
       <div class="tab-pane" id="tabArbolImportacion">
-        <div style="background: #111; padding: 20px; border: 1px solid #333; border-radius: 6px;">
+
+        <!-- SIN NEGOCIO O SIN COD_NEG: no se permite importar -->
+        <div v-if="!negocioDefinido || !codNegDefinido" style="background: #111; padding: 20px; border: 1px solid #b94a48; border-radius: 6px;">
+          <h4 style="color: #ee5f5b; margin-top: 0;"><i class="icon-warning-sign"></i> Importar y Sincronizar Árbol</h4>
+          <p v-if="!negocioDefinido" style="color: #ee5f5b; font-size: 14px; margin: 0;">No hay negocio seleccionado.</p>
+          <p v-else style="color: #ee5f5b; font-size: 14px; margin: 0;">El negocio actual (<span v-text="nombreNegocio"></span>) no tiene un código (<code>cod_neg</code>) válido asignado. Asigna un <code>cod_neg</code> antes de importar.</p>
+        </div>
+
+        <!-- CON NEGOCIO Y COD_NEG: permite adjuntar varios archivos JSON -->
+        <div v-else style="background: #111; padding: 20px; border: 1px solid #333; border-radius: 6px;">
           <h4 style="color: #5bb75b; margin-top: 0;"><i class="icon-upload-alt"></i> Importar y Sincronizar Árbol de Contenido</h4>
-          <p style="color: #bbb; font-size: 12px;">Selecciona un archivo JSON generado previamente para actualizar registros existentes por coincidencia de claves y registrar elementos nuevos.</p>
+          <p style="color: #bbb; font-size: 12px;">
+            Negocio: <strong style="color: #00d0ff;"><span v-text="negId"></span> → <span v-text="nombreNegocio"></span></strong>
+            | Código (<code>cod_neg</code>): <strong style="color: #ff9800;" v-text="codNeg"></strong><br>
+            Selecciona uno o varios archivos JSON cuyo <code>cod_neg</code> coincida con <strong style="color: #ff9800;" v-text="codNeg"></strong>. Los archivos se procesan uno tras otro.
+          </p>
           
           <div style="margin: 15px 0;">
-            <input type="file" id="archivoJsonInput" accept=".json" @change="onFileSelected" style="color: #fff;" />
+            <input type="file" id="archivoJsonInput" ref="archivoJsonInput" accept=".json,application/json" multiple @change="onFileSelected" style="color: #fff;" />
           </div>
 
-          <div v-if="archivoSeleccionadoNombre" style="margin-bottom: 15px; color: #00d0ff; font-size: 12px;">
-            Archivo seleccionado: <strong v-text="archivoSeleccionadoNombre"></strong>
+          <div v-if="archivosJson.length > 0" style="margin-bottom: 15px;">
+            <div style="color: #00d0ff; font-size: 12px; margin-bottom: 6px;">
+              Archivos seleccionados: <strong v-text="archivosJson.length"></strong>
+            </div>
+            <ul style="list-style: none; margin: 0; padding: 0;">
+              <li v-for="(a, idx) in archivosJson" :key="'json_file_' + idx + '_' + a.nombre" style="background: #1a1a1a; border: 1px solid #333; border-radius: 4px; padding: 6px 10px; margin-bottom: 5px; font-size: 12px;">
+                <i class="icon-file" style="color: #aaa;"></i>
+                <strong v-text="a.nombre"></strong>
+                <span style="color: #aaa; margin-left: 8px;">[cod_neg: <span v-text="a.cod_neg || 'vacío'"></span>]</span>
+                <span v-if="a.estado === 'pendiente'" style="color: #00d0ff; margin-left: 10px;">Listo para importar</span>
+                <span v-else-if="a.estado === 'importando'" style="color: #ff9800; margin-left: 10px;">Importando...</span>
+                <span v-else-if="a.estado === 'ok'" style="color: #5bb75b; margin-left: 10px;"><i class="icon-ok"></i> Importado</span>
+                <span v-else style="color: #ee5f5b; margin-left: 10px;"><i class="icon-remove"></i> <span v-text="a.msg"></span></span>
+                <a href="javascript:void(0)" @click="quitarArchivoJson(idx)" style="float: right; color: #ee5f5b;" title="Quitar archivo">
+                  <i class="icon-trash"></i>
+                </a>
+              </li>
+            </ul>
           </div>
 
-          <button class="btn btn-success" :disabled="!archivoJsonContenido" @click="procesarImportacionJson">
-            <i class="icon-ok"></i> Procesar e Importar JSON
+          <button class="btn btn-success" :disabled="archivosPendientes === 0" @click="procesarImportacionJson">
+            <i class="icon-ok"></i> Procesar e Importar JSON (<span v-text="archivosPendientes"></span>)
           </button>
         </div>
+
       </div>
 
     </div>

@@ -1,0 +1,67 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>({{neg_id}}) Compras e inventario</title>
+
+{{! Librerías del core (perso::...) capturadas en el controlador }}
+{{{libs_html}}}
+
+<style>
+  /* Sin topnavbar fijo: se reserva espacio para el botón flotante del menú */
+  body { padding-top: 0 !important; }
+  #appCompra { padding-top: 60px; }
+
+  /* Fix Bootstrap 2.3.2: modales, selects y apprise por encima de todo */
+  .modal { position: fixed; z-index: 1060 !important; }
+  .modal-backdrop { z-index: 1050 !important; }
+  .v-select .dropdown-menu { z-index: 1070 !important; }
+  #appriseOverlay { z-index: 2000 !important; }
+  .appriseOuter { z-index: 2001 !important; }
+
+  .table td { vertical-align: middle; }
+
+  /* Botón turquesa (Opciones) */
+  .btn-turquesa,
+  .btn-turquesa:focus {
+    color: #fff;
+    background-color: #1abc9c;
+    background-image: none;
+    border-color: #16a085;
+    text-shadow: none;
+  }
+  .btn-turquesa:hover,
+  .btn-turquesa:active,
+  .btn-group.open .btn-turquesa.dropdown-toggle {
+    color: #fff;
+    background-color: #16a085;
+    background-image: none;
+  }
+  .btn-turquesa .caret {
+    border-top-color: #fff;
+    border-bottom-color: #fff;
+  }
+
+  /* Tabla inicial de compras: buscador y paginación alineados a la izquierda */
+  #tablaCompra_wrapper .dataTables_filter {
+    float: left !important;
+    text-align: left !important;
+    margin-bottom: 8px;
+  }
+  #tablaCompra_wrapper table.dataTable { clear: both; }
+  #tablaCompra_wrapper .dataTables_info {
+    float: left;
+    clear: both;
+  }
+  #tablaCompra_wrapper .dataTables_paginate {
+    float: left !important;
+    clear: left;
+    text-align: left !important;
+    margin-top: 8px;
+  }
+
+  /* Modal ancho con v-select dentro (el desplegable no debe quedar recortado) */
+  @media (min-width: 768px) {
+    .modal-wide { width: 820px; margin-left: -410px; }
+  }
+  .modal-wide { max-height: 85vh; overflow-y: auto; }
+  .modal-wide .modal-body { max-height: none; overflow: visible; }
+</style>

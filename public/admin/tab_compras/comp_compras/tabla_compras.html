@@ -1,0 +1,26 @@
+<div v-show="vista === 'compras'">
+  <div class="form-actions">
+    <button class="btn btn-success" @click="abrirModalCrear">
+      <i class="icon-plus icon-white"></i> Nueva Compra
+    </button>
+    <button class="btn" @click="abrirModalProveedor">
+      <i class="icon-user"></i> Nuevo Proveedor
+    </button>
+    <button class="btn btn-info" @click="abrirReporteFechas">
+      <i class="icon-print icon-white"></i> Reporte por Fechas
+    </button>
+  </div>
+
+  <table id="tablaCompra" class="table table-bordered table-striped">
+    <thead>
+      <tr>
+        <th>Acciones</th>
+        <th>ID</th>
+        <th>Proveedor</th>
+        <th>Fecha</th>
+        <th>Total (S/)</th>
+      </tr>
+    </thead>
+    <tbody></tbody>
+  </table>
+</div>

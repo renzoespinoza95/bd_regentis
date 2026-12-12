@@ -14,12 +14,35 @@ const negociosLogoMethods = {
     if (!file) return;
 
     this.logoNeg.file = file;
-
     const reader = new FileReader();
     reader.onload = (evt) => {
       this.logoNeg.nueva_preview = evt.target.result;
     };
     reader.readAsDataURL(file);
+  },
+  seleccionarLogoPreset(url) {
+    if (!url || !this.logoNeg || !this.logoNeg.neg_id) return;
+
+    this.bloquear('Actualizando logo...');
+    axios.post(`${this.apphost}/neg/logo/actualizar`, {
+      neg_id: this.logoNeg.neg_id,
+      img_logo: url
+    })
+    .then(r => {
+      if (r.data && r.data.status === 'ok') {
+        this.logoNeg.preview = url;
+        this.logoNeg.nueva_preview = '';
+        this.logoNeg.file = null;
+        apprise('¡Logo actualizado correctamente!');
+        this.listarNeg();
+      } else {
+        apprise((r.data && r.data.msg) || 'Error al actualizar el logo');
+      }
+    })
+    .catch(() => {
+      apprise('Error al actualizar el logo en la base de datos');
+    })
+    .finally(() => $.unblockUI());
   },
   guardarLogoBunny() {
     if (!this.logoNeg.file) {

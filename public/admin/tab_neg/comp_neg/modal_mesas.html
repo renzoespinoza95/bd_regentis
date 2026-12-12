@@ -1,0 +1,127 @@
+<!-- Modal Mesas del Negocio (resto_mesa) -->
+<div id="modalMesas" class="modal hide fade fullscreen" tabindex="-1">
+  <div class="modal-header">
+    <button type="button" class="close" data-dismiss="modal">×</button>
+    <h3>Mesas del Negocio</h3>
+    <div style="margin-top:6px; color:#777;">
+      Negocio: <b>{{ negMesas.nombre }}</b>
+      <span class="label label-inverse" v-if="negMesas.neg_id">#{{ negMesas.neg_id }}</span>
+    </div>
+  </div>
+
+  <div class="modal-body">
+    <!-- Barra superior: Creación masiva y resumen de estados -->
+    <div class="well" style="padding: 12px 15px; margin-bottom: 15px;">
+      <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px;">
+        <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px;">
+          <label style="margin: 0; font-weight: bold;">Cantidad:</label>
+          <input type="number" min="1" max="100" v-model.number="nuevaMesaBatch.cantidad" class="input-mini" placeholder="Ej: 5" style="margin: 0;">
+
+          <label style="margin: 0 0 0 6px; font-weight: bold;">Prefijo:</label>
+          <input type="text" v-model="nuevaMesaBatch.prefijo" class="input-small" placeholder="Mesa" style="margin: 0;">
+
+          <label v-if="mesasHasCols.capacidad" style="margin: 0 0 0 6px; font-weight: bold;">Capacidad:</label>
+          <input v-if="mesasHasCols.capacidad" type="number" min="1" max="50" v-model.number="nuevaMesaBatch.capacidad" class="input-mini" placeholder="4" style="margin: 0;">
+
+          <button type="button" class="btn btn-success" @click="crearMesasCantidad">
+            <i class="icon-plus icon-white"></i> Crear Mesas
+          </button>
+          <button type="button" class="btn" @click="listarMesas">
+            <i class="icon-refresh"></i> Actualizar
+          </button>
+        </div>
+
+        <div style="display: flex; flex-wrap: wrap; gap: 6px; align-items: center;">
+          <span class="label label-inverse">Total: {{ resumenMesas.total }}</span>
+          <span v-for="(cant, est) in resumenMesas.porEstado" :key="est" :class="badgeEstadoMesaClass(est)">
+            {{ est }}: {{ cant }}
+          </span>
+          <span v-if="mesasHasCols.is_activo" class="label label-info">Activas: {{ resumenMesas.activas }}</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Tabla de mesas -->
+    <table id="tablaMesas" class="table table-bordered table-striped table-condensed" style="width:100%;">
+      <thead>
+        <tr>
+          <th style="width: 55px;">Acciones</th>
+          <th style="width: 60px;">ID</th>
+          <th>Mesa / Nombre</th>
+          <th>Capacidad</th>
+          <th>Estado</th>
+          <th>Activo</th>
+          <th>Creación</th>
+        </tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+  </div>
+
+  <div class="modal-footer" style="text-align: left !important;">
+    <button class="btn" data-dismiss="modal">Cerrar</button>
+  </div>
+</div>
+
+<!-- Modal Editar Mesa Individual -->
+<div id="modalEditarMesa" class="modal hide fade" tabindex="-1">
+  <div class="modal-header">
+    <button type="button" class="close" @click="cerrarModalEditarMesa">×</button>
+    <h3>Editar Mesa #{{ formMesa.mesa_id }}</h3>
+  </div>
+  <div class="modal-body">
+    <form class="form-horizontal">
+      <div class="control-group" v-if="mesasHasCols.numero">
+        <label class="control-label">Número</label>
+        <div class="controls">
+          <input type="number" class="span2" v-model.number="formMesa.numero" placeholder="1">
+        </div>
+      </div>
+      <div class="control-group" v-if="mesasHasCols.nombre">
+        <label class="control-label">Nombre</label>
+        <div class="controls">
+          <input type="text" class="span3" v-model="formMesa.nombre" placeholder="Ej: Mesa 1">
+        </div>
+      </div>
+      <div class="control-group" v-if="mesasHasCols.capacidad">
+        <label class="control-label">Capacidad (personas)</label>
+        <div class="controls">
+          <input type="number" min="1" max="50" class="span2" v-model.number="formMesa.capacidad" placeholder="4">
+        </div>
+      </div>
+      <div class="control-group" v-if="mesasHasCols.estado">
+        <label class="control-label">Estado</label>
+        <div class="controls">
+          <select class="span3" v-model="formMesa.estado">
+            <option v-for="est in mesasEstados" :key="est" :value="est">{{ est }}</option>
+          </select>
+        </div>
+      </div>
+      <div class="control-group" v-if="mesasHasCols.ubicacion">
+        <label class="control-label">Ubicación</label>
+        <div class="controls">
+          <input type="text" class="span3" v-model="formMesa.ubicacion" placeholder="Ej: Salón principal">
+        </div>
+      </div>
+      <div class="control-group" v-if="mesasHasCols.descripcion">
+        <label class="control-label">Descripción</label>
+        <div class="controls">
+          <input type="text" class="span3" v-model="formMesa.descripcion" placeholder="Detalle opcional">
+        </div>
+      </div>
+      <div class="control-group" v-if="mesasHasCols.is_activo">
+        <label class="control-label">Activo</label>
+        <div class="controls">
+          <select v-model.number="formMesa.is_activo" class="input-small">
+            <option :value="1">SI</option>
+            <option :value="0">NO</option>
+          </select>
+        </div>
+      </div>
+    </form>
+  </div>
+  <div class="modal-footer" style="text-align: left !important;">
+    <button class="btn btn-primary" @click="guardarEdicionMesa">Guardar cambios</button>
+    <button class="btn" @click="cerrarModalEditarMesa">Cancelar</button>
+  </div>
+</div>

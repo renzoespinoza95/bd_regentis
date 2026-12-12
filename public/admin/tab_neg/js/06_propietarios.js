@@ -259,7 +259,7 @@ const propietariosMethods = {
       })
         .then(r=>{
           if(r.data && (r.data.res === 'ok' || r.data.status === 'ok')){
-            window.location.href = `${this.apphost}/admin/dash`;
+            window.location.href = `${this.apphost}/neg/inicio`;
           } else {
             apprise(r.data.msg || 'No se pudo iniciar sesión');
           }

@@ -8,16 +8,16 @@
       <th>ID</th>
       <th>Código</th>
       <th>Clavel</th>
-      <th>Google</th>
-      <th width="90">Fantasma</th>
+      <th>Negocio</th>
+      <th>Tipo Usuario</th>
       <th width="90">Activo</th>
       <th>Sobrenombre</th>
       <th>Nom. Ape.</th>
       <th>Celular</th>
       <th>DNI</th>
       <th>Rol</th>
-      <th>Tipo Usuario</th>
-      <th>Negocio</th>
+      <th width="90">Fantasma</th>
+      <th>Google</th>
     </tr>
   </thead>
   <tbody>
@@ -71,10 +71,8 @@
           </button>
         </div>
       </td>
-      <td>[[ u.google_uid ]]</td>
-      <td class="text-center">
-          <input type="checkbox" :checked="parseInt(u.is_fantasma) === 1" @click.prevent="toggleFantasma(u)">
-      </td>
+      <td>[[ u.negocio_nombre ]]</td>
+      <td>[[ getTipoDescripcion(u.tipoxusu_id) ]]</td>
       <td class="text-center">
           <input type="checkbox" :checked="parseInt(u.is_activo) === 1" @click.prevent="toggleIsActivo(u)">
       </td>
@@ -98,8 +96,10 @@
       <td>[[ u.celular ]]</td>
       <td>[[ u.dni ]]</td>
       <td>[[ u.rol_nombre ]]</td>
-      <td>[[ getTipoDescripcion(u.tipoxusu_id) ]]</td>
-      <td>[[ u.negocio_nombre ]]</td>
+      <td class="text-center">
+          <input type="checkbox" :checked="parseInt(u.is_fantasma) === 1" @click.prevent="toggleFantasma(u)">
+      </td>
+      <td>[[ u.google_uid ]]</td>
     </tr>
   </tbody>
 </table>

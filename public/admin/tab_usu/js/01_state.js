@@ -2,6 +2,7 @@ const usuState = {
     apphost: apphost,
     usuarios: [],
     tipousuarios: [],
+    ocultarFlechasScroll: false,
     nuevo: {
       cod_usuario: '', dni: '', google_uid: '', img_perfil: '',
       sobrenombre: '', celular: '', provincia: '', fecha_nacimiento: '',

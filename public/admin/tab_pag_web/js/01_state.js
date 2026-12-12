@@ -3,9 +3,11 @@
 const pagWebState = {
   apphost: (typeof window.apphost !== 'undefined' ? window.apphost : ''),
   
-  // Datos del negocio para el título
+  // Datos del negocio para el título y exportación/importación JSON
   negId: 0,
+  codNeg: '',
   nombreNegocio: '',
+  slugNegocio: '',
 
   // Selección actual de columnas jerárquicas de la vista principal
   catSeleccionada: null,

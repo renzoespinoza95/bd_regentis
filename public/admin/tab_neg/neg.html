@@ -5,12 +5,8 @@
   {{> head}}
 </head>
 <body>
-  <div class="navbar navbar-fixed-top">
-    <div class="navbar-inner">
-      {{{menu_html}}}
-    </div>
-  </div>
-  <div class="container" id="appNeg" style="margin-top: 60px;">
+  {{> menu_flot}}
+  <div class="container" id="appNeg" style="margin-top: 20px;">
     {{> navbar_negocios}}
     {{> modal_negocio}}
     {{> modal_mercados}}
@@ -18,6 +14,10 @@
     {{> modal_propietario}}
     {{> modal_rubros}}
     {{> modal_logo}}
+    {{> modal_mesas}}
+    {{> modal_arbol}}
+    {{> modal_pos_io}}
+    {{> modal_reiniciar}}
   </div>
   {{> scripts}}
 </body>

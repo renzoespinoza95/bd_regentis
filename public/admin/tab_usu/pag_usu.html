@@ -4,16 +4,14 @@
     {{> head}}
 </head>
 <body>
-  <div class="navbar navbar-fixed-top">
-    <div class="navbar-inner">
-      {{{ menu_html }}}
-    </div>
-  </div>
+  {{> menu_flot}}
 
-  <div class="container" id="appUsuario" style="margin-top: 60px;">
+  <div class="container" id="appUsuario" style="margin-top: 20px;">
     <div class="row-fluid">
       <div class="span12">
-        <h2>{{ title }}</h2>
+        <div style="text-align: center; margin-bottom: 12px;">
+          <h2 style="margin: 0;">({{ neg_id_actual }}) {{ title }}</h2>
+        </div>
 
         <div class="form-actions">
           <button class="btn btn-warning" @click="crearUsuarioAutomatico">
@@ -21,6 +19,9 @@
           </button>
           <button class="btn btn-info" @click="abrirModalBuscar">
             <i class="icon-search icon-white"></i> Buscar Usuario
+          </button>
+          <button type="button" class="btn" :class="ocultarFlechasScroll ? 'btn-inverse active' : ''" @click="toggleFlechasScroll">
+            <i :class="ocultarFlechasScroll ? 'icon-eye-open icon-white' : 'icon-eye-close'"></i> [[ ocultarFlechasScroll ? 'Mostrar' : 'Ocultar' ]]
           </button>
         </div>
 

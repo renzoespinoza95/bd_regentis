@@ -145,7 +145,6 @@ Flight::route("POST /MylW/listar_categorias", function () {
         Flight::json(
             [
                 "status" => "error",
-
                 "msg" => "neg_id requerido",
             ],
             400
@@ -160,21 +159,13 @@ Flight::route("POST /MylW/listar_categorias", function () {
 
     $publico_general_id = DB::queryFirstField(
         "
-
         SELECT
-
             cliente_id
-
         FROM pos_cliente
-
         WHERE neg_id = %i
-
-        AND nombres_apellidos = 'PUBLICO_GENERAL'
-
+        AND nombres_apellidos IN ('PUBLICO_GENERAL', 'PUBLICO GENERAL')
         AND borrado_el IS NULL
-
         LIMIT 1
-
     ",
         $neg_id
     );
@@ -182,108 +173,143 @@ Flight::route("POST /MylW/listar_categorias", function () {
     $publico_general_id = intval($publico_general_id);
 
     /* ======================================
+       DETECTAR COLUMNAS DE SUBCATEGORÍA
+    ====================================== */
+
+    $subcatCols = array_column(DB::query("SHOW COLUMNS FROM pos_subcategoria"), "Field");
+    $prodCols   = array_column(DB::query("SHOW COLUMNS FROM pos_product"), "Field");
+    $pcCols     = array_column(DB::query("SHOW COLUMNS FROM pos_product_category"), "Field");
+
+    $subcatCatCol  = in_array("category_id", $subcatCols, true) ? "category_id" : "categoria_id";
+
+    if (in_array("nombre", $subcatCols, true)) {
+        $subcatNameCol = "nombre";
+    } elseif (in_array("name", $subcatCols, true)) {
+        $subcatNameCol = "name";
+    } else {
+        $subcatNameCol = "descripcion";
+    }
+
+    $subcatActCol  = in_array("is_activo", $subcatCols, true) ? "sc.is_activo" : "1";
+    $subcatSoft    = in_array("borrado_el", $subcatCols, true) ? "AND sc.borrado_el IS NULL" : "";
+    $pcSoft        = in_array("borrado_el", $pcCols, true) ? "AND pc.borrado_el IS NULL" : "";
+
+    $hasProdSubcat = in_array("subcategoria_id", $prodCols, true);
+    $hasPcSubcat   = in_array("subcategoria_id", $pcCols, true);
+
+    if ($hasProdSubcat && $hasPcSubcat) {
+        $subcatIdExpr = "COALESCE(NULLIF(pc.subcategoria_id, 0), NULLIF(p.subcategoria_id, 0), 0)";
+    } elseif ($hasProdSubcat) {
+        $subcatIdExpr = "COALESCE(NULLIF(p.subcategoria_id, 0), 0)";
+    } elseif ($hasPcSubcat) {
+        $subcatIdExpr = "COALESCE(NULLIF(pc.subcategoria_id, 0), 0)";
+    } else {
+        $subcatIdExpr = "0";
+    }
+
+    /* ======================================
        CATEGORÍAS
     ====================================== */
 
     $categorias = DB::query(
         "
-
         SELECT 
-
             c.category_id,
-
             c.is_activo,
-
             c.name AS descripcion
-
         FROM pos_category c
-
         WHERE c.neg_id = %i
-
         AND c.borrado_el IS NULL
-
         ORDER BY c.name ASC
-
     ",
         $neg_id
     );
 
     /* ======================================
-       PRODUCTOS + STOCK
+       SUBCATEGORÍAS (VÍA POS_CATEGORY DEL NEG_ID)
+    ====================================== */
+
+    $subcategorias = DB::query(
+        "
+        SELECT
+            sc.subcategoria_id,
+            sc.{$subcatCatCol} AS category_id,
+            {$subcatActCol} AS is_activo,
+            sc.{$subcatNameCol} AS nombre,
+            sc.{$subcatNameCol} AS descripcion
+        FROM pos_subcategoria sc
+        INNER JOIN pos_category c
+            ON c.category_id = sc.{$subcatCatCol}
+            AND c.neg_id = %i
+            AND c.borrado_el IS NULL
+        WHERE 1=1
+        {$subcatSoft}
+        ORDER BY sc.{$subcatNameCol} ASC
+    ",
+        $neg_id
+    );
+
+    /* ======================================
+       PRODUCTOS + STOCK (CATEGORÍA Y SUBCATEGORÍA)
     ====================================== */
 
     $productos = DB::query(
         "
-
         SELECT 
-
             p.product_id,
-
             p.cod_producto,
-
             p.name,
-
             p.price,
-
             p.description,
-        p.variantes_json,
+            p.variantes_json,
             p.is_visible,
             p.compra_total,
             p.cantidad_comprada,
-p.variantes_json,
             p.precio_volumen_json,
-
-            pc.category_id,
-
+            COALESCE(NULLIF(pc.category_id, 0), sc.{$subcatCatCol}, 0) AS category_id,
+            {$subcatIdExpr} AS subcategoria_id,
+            IFNULL(sc.{$subcatNameCol}, '') AS subcategoria_nombre,
             IFNULL(
                 MAX(i.stock_actual),
                 0
             ) AS stock
-
         FROM pos_product p
-
-        INNER JOIN pos_product_category pc 
+        LEFT JOIN pos_product_category pc 
             ON pc.product_id = p.product_id
-
+            {$pcSoft}
+        LEFT JOIN pos_subcategoria sc
+            ON sc.subcategoria_id = {$subcatIdExpr}
+            {$subcatSoft}
         LEFT JOIN pos_inventario i 
             ON i.product_id = p.product_id
-
         WHERE p.neg_id = %i
-
         AND p.borrado_el IS NULL
-
+        AND COALESCE(NULLIF(pc.category_id, 0), sc.{$subcatCatCol}, 0) > 0
         GROUP BY 
             p.product_id,
-            pc.category_id
-
+            category_id,
+            subcategoria_id
     ",
         $neg_id
     );
 
     /* ======================================
-       MAPEAR POR CATEGORÍA
+       MAPEAR POR CATEGORÍA Y SUBCATEGORÍA
     ====================================== */
 
-    $map = [];
+    $mapCat = [];
+    $mapSubcat = [];
 
     foreach ($productos as $p) {
         $cid = intval($p["category_id"]);
+        $sid = intval($p["subcategoria_id"]);
 
-        $variantes = [
-            "atributo" => "",
-            "opciones" => [],
-        ];
-
-        if (!empty($p["variantes_json"])) {
-            $variantes_decoded = json_decode($p["variantes_json"], true);
-
-            if (is_array($variantes_decoded)) {
-                $variantes = $variantes_decoded;
-            }
+        if (!isset($mapCat[$cid])) {
+            $mapCat[$cid] = [];
         }
 
-        if (!isset($map[$cid])) {
-            $map[$cid] = [];
+        if ($sid > 0 && !isset($mapSubcat[$sid])) {
+            $mapSubcat[$sid] = [];
         }
 
         /* ======================================
@@ -292,45 +318,29 @@ p.variantes_json,
 
         $imagenes = DB::query(
             "
-
             SELECT
-
                 product_image_id,
-
                 img,
-
                 orden,
-
                 is_visible
-
             FROM pos_product_image
-
             WHERE product_id = %i
-
             AND borrado_el IS NULL
-
             ORDER BY orden ASC
-
         ",
             $p["product_id"]
         );
 
         foreach ($imagenes as &$img) {
             $img["product_image_id"] = intval($img["product_image_id"]);
-
             $img["orden"] = intval($img["orden"]);
-
             $img["is_visible"] = intval($img["is_visible"]);
         }
 
         $precio_volumen = [];
 
         if (!empty($p["precio_volumen_json"])) {
-            $precio_volumen = json_decode(
-                $p["precio_volumen_json"],
-
-                true
-            );
+            $precio_volumen = json_decode($p["precio_volumen_json"], true);
 
             if (!is_array($precio_volumen)) {
                 $precio_volumen = [];
@@ -339,67 +349,80 @@ p.variantes_json,
 
         $variantes = [
             "atributo" => "",
-
             "opciones" => [],
         ];
 
         if (!empty($p["variantes_json"])) {
-            $variantes = json_decode(
-                $p["variantes_json"],
-
-                true
-            );
+            $variantes = json_decode($p["variantes_json"], true);
 
             if (!is_array($variantes)) {
                 $variantes = [
                     "atributo" => "",
-
                     "opciones" => [],
                 ];
             }
         }
 
-        $map[$cid][] = [
+        $prodItem = [
             "product_id" => intval($p["product_id"]),
-
             "cod_producto" => $p["cod_producto"],
-
+            "subcategoria_id" => $sid,
+            "subcategoria_nombre" => $p["subcategoria_nombre"],
             "variantes_json" => $p["variantes_json"],
-
             "variantes" => $variantes,
-
             "is_visible" => intval($p["is_visible"]),
-
             "name" => $p["name"],
-
             "description" => $p["description"],
-
             "price" => floatval($p["price"]),
-
             "compra_total" => floatval($p["compra_total"]),
-
             "cantidad_comprada" => intval($p["cantidad_comprada"]),
-
             "precio_volumen" => $precio_volumen,
-
-            "variantes_json" => $p["variantes_json"],
-
-            "variantes" => $variantes,
-
             "stock" => intval($p["stock"]),
-
             "imagenes" => $imagenes,
+        ];
+
+        $mapCat[$cid][] = $prodItem;
+
+        if ($sid > 0) {
+            $mapSubcat[$sid][] = $prodItem;
+        }
+    }
+
+    /* ======================================
+       AGRUPAR SUBCATEGORÍAS POR CATEGORÍA
+    ====================================== */
+
+    $subcatsByCat = [];
+
+    foreach ($subcategorias as $sc) {
+        $cid = intval($sc["category_id"]);
+        $sid = intval($sc["subcategoria_id"]);
+
+        if (!isset($subcatsByCat[$cid])) {
+            $subcatsByCat[$cid] = [];
+        }
+
+        $subcatsByCat[$cid][] = [
+            "subcategoria_id" => $sid,
+            "category_id" => $cid,
+            "is_activo" => intval($sc["is_activo"]),
+            "nombre" => $sc["nombre"],
+            "descripcion" => $sc["descripcion"],
+            "productos" => $mapSubcat[$sid] ?? [],
         ];
     }
 
     /* ======================================
-       ASIGNAR PRODUCTOS
+       ASIGNAR SUBCATEGORÍAS Y PRODUCTOS
     ====================================== */
 
     foreach ($categorias as &$c) {
         $cid = intval($c["category_id"]);
 
-        $c["productos"] = $map[$cid] ?? [];
+        $c["category_id"] = $cid;
+        $c["is_activo"] = intval($c["is_activo"]);
+        $c["subcategorias"] = $subcatsByCat[$cid] ?? [];
+        $c["productos"] = $mapCat[$cid] ?? [];
     }
 
     /* ======================================
@@ -408,11 +431,8 @@ p.variantes_json,
 
     Flight::json([
         "status" => "ok",
-
         "neg_id" => $neg_id,
-
         "publico_general_id" => $publico_general_id,
-
         "data" => $categorias,
     ]);
 });

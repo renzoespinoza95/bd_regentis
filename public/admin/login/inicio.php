@@ -126,7 +126,7 @@
         })
         .then(()=>{
 
-          window.location.href=`${this.apphost}/admin/dash`
+          window.location.href=`${this.apphost}/neg/inicio`
 
         })
 
@@ -148,7 +148,7 @@
             // 👉 si es super admin
             if(r.data.rol_id==1){
 
-              window.location.href=`${this.apphost}/admin/dash`
+              window.location.href=`${this.apphost}/neg/inicio`
               return
 
             }

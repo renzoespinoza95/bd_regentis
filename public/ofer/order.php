@@ -1960,6 +1960,288 @@ Flight::route('POST /ULx3/rechazarPedido', function(){
 
 });
 
+
+Flight::route('POST /FjeU/clienteListar', function(){
+
+    include DEFINITION;
+
+    DB::query("SET NAMES 'utf8mb4'");
+
+    $d = json_decode(
+        Flight::request()->getBody(),
+        true
+    ) ?: [];
+
+    /* ======================================
+       FIRMA
+    ====================================== */
+
+    $xin = trim(
+        $d['xin'] ?? ''
+    );
+
+    $yuan = trim(
+        $d['yuan'] ?? ''
+    );
+
+    firma(
+        $xin,
+        $yuan
+    );
+
+    /* ======================================
+       NEG_ID
+    ====================================== */
+
+    $neg_id = intval(
+        $d['neg_id'] ?? 0
+    );
+
+    /* ======================================
+       VALIDAR
+    ====================================== */
+
+    if(!$neg_id){
+
+        Flight::json([
+
+            'status' => 'error',
+
+            'msg' => 'neg_id requerido'
+
+        ],400);
+
+        return;
+    }
+
+    /* ======================================
+       VERIFICAR / CREAR PUBLICO GENERAL (DNI 0001)
+    ====================================== */
+
+    $clientePg = DB::queryFirstRow("
+
+        SELECT
+
+            cliente_id,
+
+            is_activo,
+
+            borrado_el
+
+        FROM pos_cliente
+
+        WHERE neg_id = %i
+
+        AND dni = '0001'
+
+        LIMIT 1
+
+    ", $neg_id);
+
+    if(!$clientePg){
+
+        DB::query("
+
+            INSERT IGNORE INTO pos_cliente (
+
+                neg_id,
+
+                nombres_apellidos,
+
+                dni,
+
+                is_activo
+
+            ) VALUES (
+
+                %i,
+
+                'PUBLICO GENERAL',
+
+                '0001',
+
+                1
+
+            )
+
+        ", $neg_id);
+
+    } elseif(
+        intval($clientePg['is_activo']) !== 1
+        || !empty($clientePg['borrado_el'])
+    ){
+
+        DB::query("
+
+            UPDATE pos_cliente
+
+            SET
+
+                nombres_apellidos = 'PUBLICO GENERAL',
+
+                is_activo = 1,
+
+                borrado_el = NULL
+
+            WHERE cliente_id = %i
+
+        ", intval($clientePg['cliente_id']));
+
+    }
+
+    /* ======================================
+       LISTAR CLIENTES
+    ====================================== */
+
+    $rows = DB::query("
+
+        SELECT 
+
+            c.cliente_id,
+
+            c.nombres_apellidos AS nombre,
+
+            c.dni,
+
+            c.cod_usu,
+
+            c.ruc,
+
+            c.puesto,
+
+            c.direccion,
+
+            c.celular AS telefono,
+
+            c.email,
+
+            c.distrito,
+
+            c.map_lat,
+
+            c.map_lng
+
+        FROM pos_cliente c
+
+        WHERE 
+            (
+                c.neg_id = %i
+                AND c.is_activo = 1
+                AND c.borrado_el IS NULL
+            )
+
+            OR c.cliente_id = 1
+
+        ORDER BY 
+            (c.cliente_id = 1) DESC,
+            c.nombres_apellidos ASC
+
+    ", $neg_id);
+
+    /* ======================================
+       POR PAGAR
+    ====================================== */
+
+    foreach($rows as &$r){
+
+        $deudas = DB::query("
+
+            SELECT
+
+                p1.por_pagar_id,
+
+                p1.product_order_id,
+
+                p1.monto_total_order,
+
+                p1.monto_pagado,
+
+                p1.monto_restante,
+
+                p1.tipo_pago,
+
+                p1.tipo_movimiento,
+
+                p1.fecha_creacion
+
+            FROM pos_por_pagar p1
+
+            INNER JOIN (
+
+                SELECT
+
+                    product_order_id,
+
+                    MAX(por_pagar_id) AS max_id
+
+                FROM pos_por_pagar
+
+                WHERE cliente_id = %i
+
+                AND neg_id = %i
+
+                AND monto_restante > 0
+
+                AND borrado_el IS NULL
+
+                GROUP BY product_order_id
+
+            ) p2
+
+                ON p2.max_id = p1.por_pagar_id
+
+            ORDER BY p1.por_pagar_id DESC
+
+        ",
+            $r['cliente_id'],
+            $neg_id
+        );
+
+        if(!empty($deudas)){
+
+            $r['por_pagar'] = [
+
+                'total_registros' =>
+                    count($deudas),
+
+                'por_pagar_ids' =>
+                    array_map(
+
+                        function($x){
+
+                            return intval(
+                                $x['por_pagar_id']
+                            );
+
+                        },
+
+                        $deudas
+
+                    ),
+
+                'deudas' =>
+                    $deudas
+
+            ];
+
+        }
+
+    }
+
+    /* ======================================
+       RESPONSE
+    ====================================== */
+
+    Flight::json([
+
+        'status' => 'ok',
+
+        'data' => $rows
+
+    ]);
+
+});
+
 Flight::route('POST /YCOr/rechazarPedidoDirecto', function(){
 
     include DEFINITION;
@@ -2160,211 +2442,7 @@ Flight::route('POST /YCOr/rechazarPedidoDirecto', function(){
 
 });
 
-Flight::route('POST /FjeU/clienteListar', function(){
 
-    include DEFINITION;
-
-    DB::query("SET NAMES 'utf8mb4'");
-
-    $d = json_decode(
-        Flight::request()->getBody(),
-        true
-    ) ?: [];
-
-    /* ======================================
-       FIRMA
-    ====================================== */
-
-    $xin = trim(
-        $d['xin'] ?? ''
-    );
-
-    $yuan = trim(
-        $d['yuan'] ?? ''
-    );
-
-    firma(
-        $xin,
-        $yuan
-    );
-
-    /* ======================================
-       NEG_ID
-    ====================================== */
-
-    $neg_id = intval(
-        $d['neg_id'] ?? 0
-    );
-
-    /* ======================================
-       VALIDAR
-    ====================================== */
-
-    if(!$neg_id){
-
-        Flight::json([
-
-            'status' => 'error',
-
-            'msg' => 'neg_id requerido'
-
-        ],400);
-
-        return;
-    }
-
-    /* ======================================
-       LISTAR CLIENTES
-    ====================================== */
-
-    $rows = DB::query("
-
-        SELECT 
-
-            c.cliente_id,
-
-            c.nombres_apellidos AS nombre,
-
-            c.dni,
-
-            c.cod_usu,
-
-            c.ruc,
-
-            c.puesto,
-
-            c.direccion,
-
-            c.celular AS telefono,
-
-            c.email,
-
-            c.distrito,
-
-            c.map_lat,
-
-            c.map_lng
-
-        FROM pos_cliente c
-
-        WHERE 
-            (
-                c.neg_id = %i
-                AND c.is_activo = 1
-                AND c.borrado_el IS NULL
-            )
-
-            OR c.cliente_id = 1
-
-        ORDER BY 
-            (c.cliente_id = 1) DESC,
-            c.nombres_apellidos ASC
-
-    ", $neg_id);
-
-    /* ======================================
-       POR PAGAR
-    ====================================== */
-
-    foreach($rows as &$r){
-
-        $deudas = DB::query("
-
-            SELECT
-
-                p1.por_pagar_id,
-
-                p1.product_order_id,
-
-                p1.monto_total_order,
-
-                p1.monto_pagado,
-
-                p1.monto_restante,
-
-                p1.tipo_pago,
-
-                p1.tipo_movimiento,
-
-                p1.fecha_creacion
-
-            FROM pos_por_pagar p1
-
-            INNER JOIN (
-
-                SELECT
-
-                    product_order_id,
-
-                    MAX(por_pagar_id) AS max_id
-
-                FROM pos_por_pagar
-
-                WHERE cliente_id = %i
-
-                AND neg_id = %i
-
-                AND monto_restante > 0
-
-                AND borrado_el IS NULL
-
-                GROUP BY product_order_id
-
-            ) p2
-
-                ON p2.max_id = p1.por_pagar_id
-
-            ORDER BY p1.por_pagar_id DESC
-
-        ",
-            $r['cliente_id'],
-            $neg_id
-        );
-
-        if(!empty($deudas)){
-
-            $r['por_pagar'] = [
-
-                'total_registros' =>
-                    count($deudas),
-
-                'por_pagar_ids' =>
-                    array_map(
-
-                        function($x){
-
-                            return intval(
-                                $x['por_pagar_id']
-                            );
-
-                        },
-
-                        $deudas
-
-                    ),
-
-                'deudas' =>
-                    $deudas
-
-            ];
-
-        }
-
-    }
-
-    /* ======================================
-       RESPONSE
-    ====================================== */
-
-    Flight::json([
-
-        'status' => 'ok',
-
-        'data' => $rows
-
-    ]);
-
-});
 
 
 Flight::route('POST /BnyQ/ventaDirecta', function(){

@@ -60,14 +60,24 @@ Flight::route('GET /xoxo/negocio/info', function(){
         autentificar_administrador();
         global $administrador_actual;
         $neg_id = $administrador_actual['neg_id'] ?? 0;
+        $cod_neg = '';
         $nombre = '';
+        $slug = '';
         if ($neg_id) {
-            $neg = DB::queryFirstRow("SELECT nombre FROM reg_neg WHERE neg_id = %i", $neg_id);
+            $neg = DB::queryFirstRow("SELECT cod_neg, nombre, slug FROM reg_neg WHERE neg_id = %i", $neg_id);
             if ($neg) {
-                $nombre = $neg['nombre'];
+                $cod_neg = trim((string)($neg['cod_neg'] ?? ''));
+                $nombre = $neg['nombre'] ?? '';
+                $slug = $neg['slug'] ?? '';
             }
         }
-        echo json_encode(['status' => 'ok', 'neg_id' => $neg_id, 'nombre' => $nombre]);
+        echo json_encode([
+            'status'  => 'ok',
+            'neg_id'  => $neg_id,
+            'cod_neg' => $cod_neg,
+            'nombre'  => $nombre,
+            'slug'    => $slug
+        ]);
     } catch (Exception $e) {
         echo json_encode(['status' => 'error', 'msg' => $e->getMessage()]);
     }
@@ -140,7 +150,6 @@ Flight::route('POST /xoxo/reg_cat/crear', function(){
         include DEFINITION;
         global $administrador_actual;
         $neg_id = $administrador_actual['neg_id'] ?? null;
-
         $d = Flight::request()->data->getData();
 
         $clave_txt = clave_txt_o_generar($d['clave_txt'] ?? '', 'reg_cat_pag_web', $neg_id);

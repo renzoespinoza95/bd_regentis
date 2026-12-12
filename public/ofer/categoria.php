@@ -471,3 +471,197 @@ Flight::route("POST /NsQm/crearCategoria", function () {
         );
     }
 });
+
+
+/* =========================================
+   CREAR / EDITAR SUBCATEGORIA
+========================================= */
+Flight::route("POST /K8mP2x/guardarSubcategoria", function () {
+    try {
+        include DEFINITION;
+
+        DB::query("SET NAMES 'utf8mb4'");
+
+        $data = json_decode(Flight::request()->getBody(), true) ?: [];
+
+        $xin = $data["xin"] ?? "";
+        $yuan = $data["yuan"] ?? "";
+
+        firma($xin, $yuan);
+
+        $editando = !empty($data["editando"]);
+        $subcategoria_id = intval($data["subcategoria_id"] ?? 0);
+        $category_id = intval($data["category_id"] ?? 0);
+        $neg_id = intval($data["neg_id"] ?? 0);
+        $nombre = trim((string) ($data["nombre"] ?? $data["descripcion"] ?? ""));
+        $descripcion = trim((string) ($data["descripcion"] ?? $nombre));
+
+        if ($nombre === "" || $category_id <= 0) {
+            Flight::json(
+                [
+                    "status" => "error",
+                    "msg" => "Datos incompletos para subcategoría",
+                ],
+                400,
+                JSON_UNESCAPED_UNICODE
+            );
+            return;
+        }
+
+        $colsRaw = DB::query("SHOW COLUMNS FROM pos_subcategorias");
+        $cols = array_column($colsRaw, "Field");
+
+        if ($editando && $subcategoria_id > 0) {
+            $updateData = [];
+
+            if (in_array("nombre", $cols, true)) {
+                $updateData["nombre"] = $nombre;
+            }
+            if (in_array("descripcion", $cols, true)) {
+                $updateData["descripcion"] = $descripcion;
+            }
+            if (in_array("category_id", $cols, true)) {
+                $updateData["category_id"] = $category_id;
+            }
+
+            DB::update("pos_subcategorias", $updateData, "subcategoria_id = %i", $subcategoria_id);
+
+            Flight::json(
+                [
+                    "status" => "ok",
+                    "subcategoria_id" => $subcategoria_id,
+                ],
+                200,
+                JSON_UNESCAPED_UNICODE
+            );
+            return;
+        }
+
+        $insertData = [
+            "category_id" => $category_id,
+            "is_activo" => 1,
+        ];
+
+        if (in_array("nombre", $cols, true)) {
+            $insertData["nombre"] = $nombre;
+        }
+        if (in_array("descripcion", $cols, true)) {
+            $insertData["descripcion"] = $descripcion;
+        }
+        if (in_array("neg_id", $cols, true) && $neg_id > 0) {
+            $insertData["neg_id"] = $neg_id;
+        }
+        if (in_array("clave_txt", $cols, true)) {
+            $chars = "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ";
+            $clave = "";
+            for ($i = 0; $i < 6; $i++) {
+                $clave .= $chars[random_int(0, strlen($chars) - 1)];
+            }
+            $insertData["clave_txt"] = $clave;
+        }
+
+        DB::insert("pos_subcategorias", $insertData);
+        $nuevoId = DB::insertId();
+
+        Flight::json(
+            [
+                "status" => "ok",
+                "subcategoria_id" => $nuevoId,
+            ],
+            200,
+            JSON_UNESCAPED_UNICODE
+        );
+    } catch (Throwable $e) {
+        Flight::json(
+            [
+                "status" => "error",
+                "msg" => $e->getMessage(),
+                "line" => $e->getLine(),
+                "file" => $e->getFile(),
+            ],
+            500,
+            JSON_UNESCAPED_UNICODE
+        );
+    }
+});
+
+/* =========================================
+   ELIMINAR SUBCATEGORIA
+========================================= */
+Flight::route("POST /R4vN9q/eliminarSubcategoria", function () {
+    try {
+        include DEFINITION;
+
+        DB::query("SET NAMES 'utf8mb4'");
+
+        $data = json_decode(Flight::request()->getBody(), true) ?: [];
+
+        $xin = $data["xin"] ?? "";
+        $yuan = $data["yuan"] ?? "";
+
+        firma($xin, $yuan);
+
+        $subcategoria_id = intval($data["subcategoria_id"] ?? 0);
+
+        if ($subcategoria_id <= 0) {
+            Flight::json(
+                [
+                    "status" => "error",
+                    "msg" => "subcategoria_id inválido",
+                ],
+                400,
+                JSON_UNESCAPED_UNICODE
+            );
+            return;
+        }
+
+        // Desvincular productos asignados a la subcategoría eliminada
+        $prodColsRaw = DB::query("SHOW COLUMNS FROM pos_product");
+        $prodCols = array_column($prodColsRaw, "Field");
+
+        if (in_array("subcategoria_id", $prodCols, true)) {
+            DB::update(
+                "pos_product",
+                ["subcategoria_id" => 0],
+                "subcategoria_id = %i",
+                $subcategoria_id
+            );
+        }
+
+        $subColsRaw = DB::query("SHOW COLUMNS FROM pos_subcategorias");
+        $subCols = array_column($subColsRaw, "Field");
+
+        if (in_array("borrado_el", $subCols, true)) {
+            DB::update(
+                "pos_subcategorias",
+                [
+                    "is_activo" => 0,
+                    "borrado_el" => date("Y-m-d H:i:s"),
+                ],
+                "subcategoria_id = %i",
+                $subcategoria_id
+            );
+        } else {
+            DB::delete("pos_subcategorias", "subcategoria_id = %i", $subcategoria_id);
+        }
+
+        Flight::json(
+            [
+                "status" => "ok",
+            ],
+            200,
+            JSON_UNESCAPED_UNICODE
+        );
+    } catch (Throwable $e) {
+        Flight::json(
+            [
+                "status" => "error",
+                "msg" => $e->getMessage(),
+                "line" => $e->getLine(),
+                "file" => $e->getFile(),
+            ],
+            500,
+            JSON_UNESCAPED_UNICODE
+        );
+    }
+});

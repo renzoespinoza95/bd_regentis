@@ -417,23 +417,16 @@ const productosMethods = {
 
   // ---------- FANTASMAS ----------
   crearFantasmas(){
-    if(this.categoriaSeleccionada === null){
-      apprise('Selecciona una categoría en "2. CATEGORÍAS" para crear los 5 productos fantasma.');
-      return;
-    }
-
-    const categoriaId = Number(this.categoriaSeleccionada);
-    const nombreCat = this.escaparHtml(this.nombreCategoriaActiva);
-
-    apprise(`¿Crear 5 productos fantasma en la categoría <b>${nombreCat}</b>?`, {'verify': true}, (r) => {
+    apprise('¿Crear 2 categorías con 2 productos directos y 2 subcategorías (con 2 productos cada una) usando Lorem?', {'verify': true}, (r) => {
       if(!r) return;
-      $.blockUI({ message: 'Creando productos fantasma...' });
-      axios.post(`${this.apphost}/OO09/productosFantasma`, { category_id: categoriaId })
+      $.blockUI({ message: 'Creando estructura y productos fantasma...' });
+      axios.post(`${this.apphost}/OO09/productosFantasma`, {})
       .then(res => {
-        if(res.data.status == 'ok'){
-          apprise('Productos fantasma creados 🚀');
+        if(res.data.status === 'ok'){
+          apprise(res.data.msg || 'Productos fantasma creados 🚀');
           this.listar();
           this.cargarCategorias();
+          this.cargarSubcategorias();
         } else {
           apprise(res.data.msg || 'No se pudo crear');
         }

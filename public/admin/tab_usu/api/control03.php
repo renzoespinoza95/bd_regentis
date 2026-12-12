@@ -225,28 +225,22 @@ Flight::route('POST /YfrW/loginNeg', function() {
     autentificar_administrador();
 
     $json = Flight::request()->getBody();
-
     $data = json_decode($json);
+    $usu_id = intval($data->usu_id ?? 0);
 
-    $usu_id = intval(
-        $data->usu_id ?? 0
-    );
+    if (ob_get_length()) ob_clean();
+    header('Content-Type: application/json; charset=utf-8');
 
     /* ======================================
        VALIDAR PAYLOAD
     ====================================== */
 
     if($usu_id <= 0){
-
         echo json_encode([
-
             "res" => "error",
-
             "msg" => "usu_id inválido"
-
         ]);
-
-        return;
+        exit;
     }
 
     /* ======================================
@@ -254,16 +248,12 @@ Flight::route('POST /YfrW/loginNeg', function() {
     ====================================== */
 
     $info_admin = DB::queryFirstRow("
-
         SELECT *
-
         FROM reg_usu
-
         WHERE usu_id = %i
         AND is_activo = 1
-
+        AND borrado_el IS NULL
         LIMIT 1
-
     ", $usu_id);
 
     /* ======================================
@@ -281,17 +271,16 @@ Flight::route('POST /YfrW/loginNeg', function() {
         );
 
         $enc_sobrenombre = perso::encrypt(
-            $info_admin['sobrenombre'],
+            $sobrenombre,
             $valor_key
         );
 
-        $info_admin['usu_id'] =
-            perso::preparar_para_encriptar(
-                $info_admin['usu_id']
-            );
+        $usu_id_prep = perso::preparar_para_encriptar(
+            $info_admin['usu_id']
+        );
 
         $enc_info_admin_id = perso::encrypt(
-            $info_admin['usu_id'],
+            $usu_id_prep,
             $valor_key
         );
 
@@ -310,14 +299,10 @@ Flight::route('POST /YfrW/loginNeg', function() {
         );
 
         echo json_encode([
-
             "res"    => "ok",
-
-            "rol_id" => intval(
-                $info_admin['rol_id']
-            )
-
+            "rol_id" => intval($info_admin['rol_id'])
         ]);
+        exit;
 
     } else {
 
@@ -326,13 +311,10 @@ Flight::route('POST /YfrW/loginNeg', function() {
         ====================================== */
 
         echo json_encode([
-
             "res" => "error",
-
             "msg" => "Usuario no encontrado o inactivo"
-
         ]);
-
+        exit;
     }
 
 });

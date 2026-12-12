@@ -11,24 +11,48 @@
 			<button class="btn btn-info" @click="abrirModalRoles">
 				<i class="icon-user icon-white"></i> Roles
 			</button>
+
+			<div class="btn-group">
+				<button class="btn btn-primary dropdown-toggle" data-toggle="dropdown">
+					<i class="icon-folder-open icon-white"></i> Datos <span class="caret"></span>
+				</button>
+				<ul class="dropdown-menu">
+					<li><a href="#" @click.prevent="exportarJson"><i class="icon-download"></i> Exportar</a></li>
+					<li><a href="#" @click.prevent="abrirModalImportar"><i class="icon-upload"></i> Importar</a></li>
+				</ul>
+			</div>
 		</div>
 
 		<table class="table table-bordered table-striped">
 
 			<thead>
 				<tr>
+					<th></th>
 					<th>ID</th>
 					<th>Título</th>
 					<th>Orden</th>
 					<th>Roles</th>
 					<th>Submenús</th>
-					<th>Acciones</th>
 				</tr>
 			</thead>
 
 			<tbody ref="tbodyMenu">
 
 				<tr v-for="m in menus" :key="m.menu_id" :data-id="m.menu_id">
+
+					<td>
+						<div class="btn-group">
+							<button class="btn btn-mini btn-info dropdown-toggle" data-toggle="dropdown" style="color:#fff;">
+								<i class="icon-cog icon-white"></i> <span class="caret"></span>
+							</button>
+
+							<ul class="dropdown-menu">
+								<li><a href="#" @click.prevent="editarMenu(m)">Editar</a></li>
+								<li><a href="#" @click.prevent="eliminarMenu(m)">Eliminar</a></li>
+							</ul>
+
+						</div>
+					</td>
 
 					<td>{{ m.menu_id }}</td>
 					<td>{{ m.titulo }}</td>
@@ -43,20 +67,6 @@
 						<button class="btn btn-mini btn-primary" @click="abrirSubmenus(m)">
 							☰ ({{ m.total_submenus }})
 						</button>
-					</td>
-
-					<td>
-						<div class="btn-group">
-							<button class="btn btn-mini dropdown-toggle" data-toggle="dropdown">
-								⚙ <span class="caret"></span>
-							</button>
-
-							<ul class="dropdown-menu">
-								<li><a href="#" @click.prevent="editarMenu(m)">Editar</a></li>
-								<li><a href="#" @click.prevent="eliminarMenu(m)">Eliminar</a></li>
-							</ul>
-
-						</div>
 					</td>
 
 				</tr>
@@ -80,11 +90,64 @@ MODAL MENU
 		<label>Título</label>
 		<input class="input-xxlarge" v-model="form.titulo">
 
+		<label style="margin-top:10px">Roles</label>
+		<select class="input-xxlarge" v-model="form.roles_ids" multiple style="height:110px">
+			<option v-for="t in tipos" :key="t.rol_id" :value="Number(t.rol_id)">
+				{{ t.descripcion }} ({{ t.nombre }})
+			</option>
+		</select>
+		<span class="help-block" style="font-size:11px;margin-top:3px">Mantenga presionado Ctrl para seleccionar uno o varios roles.</span>
+
 	</div>
 
 	<div class="modal-footer">
 
 		<button class="btn btn-primary" @click="guardarMenu">Guardar</button>
+
+		<button class="btn" data-dismiss="modal">Cancelar</button>
+
+	</div>
+
+</div>
+
+
+<!-- ===========================
+MODAL IMPORTAR JSON
+=========================== -->
+
+<div class="modal hide fade" id="modalImportar">
+
+	<div class="modal-header">
+		<button type="button" class="close" data-dismiss="modal">×</button>
+		<h3>Importar Menús (JSON)</h3>
+	</div>
+
+	<div class="modal-body">
+
+		<input type="file" ref="inputImportJson" accept=".json,application/json" @change="onFileImportarChange" style="display:none;">
+
+		<button type="button" class="btn btn-info" @click="$refs.inputImportJson.click()">
+			<i class="icon-folder-open icon-white"></i> Seleccionar archivo JSON
+		</button>
+
+		<span v-if="importFileName" style="margin-left:10px;font-weight:bold;">
+			{{ importFileName }}
+		</span>
+
+		<div v-if="importResumen" class="alert alert-info" style="margin-top:12px;margin-bottom:0;">
+			<div><strong>Archivo listo para importar:</strong></div>
+			<div>• Menús detectados: <strong>{{ importResumen.totalMenus }}</strong></div>
+			<div>• Submenús detectados: <strong>{{ importResumen.totalSubmenus }}</strong></div>
+			<div>• Roles detectados: <strong>{{ importResumen.totalRoles }}</strong></div>
+		</div>
+
+	</div>
+
+	<div class="modal-footer">
+
+		<button class="btn btn-success" :disabled="!importData" @click="importarJson">
+			<i class="icon-upload icon-white"></i> Importar
+		</button>
 
 		<button class="btn" data-dismiss="modal">Cancelar</button>
 
@@ -384,14 +447,18 @@ MODAL PERMISOS
 
 			menuActual:{},
 
-			form:{},
+			form:{ titulo:'', roles_ids:[] },
 			formSub:{},
 
 			formTipo:{},
 
 			tipoActual:{},
 
-			menusAsignados:[]
+			menusAsignados:[],
+
+			importData:null,
+			importFileName:'',
+			importResumen:null
 
 		},
 
@@ -413,7 +480,7 @@ MODAL PERMISOS
 
 			nuevoMenu(){
 
-				this.form={ titulo:'' };
+				this.form={ titulo:'', roles_ids:[] };
 
 				$('#modalMenu').modal('show');
 
@@ -421,7 +488,12 @@ MODAL PERMISOS
 
 			editarMenu(m){
 
-				this.form=JSON.parse(JSON.stringify(m));
+				const copia = JSON.parse(JSON.stringify(m));
+				copia.roles_ids = m.roles_ids
+					? String(m.roles_ids).split(',').map(x => Number(x)).filter(x => x > 0)
+					: [];
+
+				this.form = copia;
 
 				$('#modalMenu').modal('show');
 
@@ -439,10 +511,115 @@ MODAL PERMISOS
 
 			eliminarMenu(m){
 
-				if(!confirm('¿Eliminar menú?')) return;
+				apprise(`¿Está seguro de eliminar el menú "${m.titulo}"?`, { verify: true }, (r) => {
+					if(!r) return;
 
-				axios.post(this.apphost+'/menu/eliminar',{ menu_id:m.menu_id })
-				.then(()=>this.listarMenus());
+					axios.post(this.apphost+'/menu/eliminar',{ menu_id:m.menu_id })
+					.then(()=>this.listarMenus());
+				});
+
+			},
+
+			exportarJson(){
+
+				axios.get(this.apphost+'/menu/exportar-json')
+				.then(r => {
+					const jsonStr = JSON.stringify(r.data, null, 2);
+					const blob = new Blob([jsonStr], { type: 'application/json;charset=utf-8' });
+					const url = URL.createObjectURL(blob);
+					const a = document.createElement('a');
+					a.href = url;
+					a.download = 'menu_regentis.json';
+					document.body.appendChild(a);
+					a.click();
+					document.body.removeChild(a);
+					URL.revokeObjectURL(url);
+				})
+				.catch(() => {
+					apprise('Error al exportar el archivo JSON');
+				});
+
+			},
+
+			abrirModalImportar(){
+
+				this.importData = null;
+				this.importFileName = '';
+				this.importResumen = null;
+
+				if (this.$refs.inputImportJson) {
+					this.$refs.inputImportJson.value = '';
+				}
+
+				$('#modalImportar').modal('show');
+
+			},
+
+			onFileImportarChange(e){
+
+				const file = e.target.files[0];
+				if (!file) return;
+
+				this.importFileName = file.name;
+
+				const reader = new FileReader();
+				reader.onload = (evt) => {
+					try {
+						const parsed = JSON.parse(evt.target.result);
+						if (!parsed || !Array.isArray(parsed.menus)) {
+							this.importData = null;
+							this.importResumen = null;
+							apprise('El archivo JSON no tiene una estructura válida de menús.');
+							return;
+						}
+
+						let totalSubmenus = 0;
+						parsed.menus.forEach(m => {
+							if (Array.isArray(m.submenus)) {
+								totalSubmenus += m.submenus.length;
+							}
+						});
+
+						this.importData = parsed;
+						this.importResumen = {
+							totalMenus: parsed.menus.length,
+							totalSubmenus: totalSubmenus,
+							totalRoles: Array.isArray(parsed.roles) ? parsed.roles.length : 0
+						};
+					} catch (err) {
+						this.importData = null;
+						this.importResumen = null;
+						apprise('Error al leer el archivo JSON. Verifique su formato.');
+					}
+				};
+				reader.readAsText(file, 'UTF-8');
+
+			},
+
+			importarJson(){
+
+				if (!this.importData) {
+					apprise('Seleccione un archivo JSON válido primero.');
+					return;
+				}
+
+				axios.post(this.apphost+'/menu/importar-json', this.importData)
+				.then(r => {
+					if (r.data && r.data.status === 'ok') {
+						$('#modalImportar').modal('hide');
+						this.listarMenus();
+						this.cargarTipos();
+						apprise(r.data.msg || 'Menús importados correctamente.');
+					} else {
+						apprise((r.data && r.data.msg) || 'No se pudo importar el archivo JSON.');
+					}
+				})
+				.catch(err => {
+					const msg = (err.response && err.response.data && err.response.data.msg)
+						? err.response.data.msg
+						: 'Error al importar el archivo JSON.';
+					apprise(msg);
+				});
 
 			},
 

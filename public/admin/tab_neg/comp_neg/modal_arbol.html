@@ -1,0 +1,254 @@
+{{=<% %>=}}
+<!-- Modal Árbol de Contenido (Web, POS y Sliders) -->
+<div id="modalArbolContenido" class="modal hide fade fullscreen" tabindex="-1">
+  <div class="modal-header">
+    <button type="button" class="close" data-dismiss="modal">×</button>
+    <h3><i class="fa fa-sitemap"></i> Árbol de Contenido</h3>
+    <div style="margin-top:6px; color:#aaa;">
+      Negocio: <b>{{ negArbol.nombre }}</b>
+      <span class="label label-inverse" v-if="negArbol.neg_id">#{{ negArbol.neg_id }}</span>
+      <span v-if="arbolData.negocio && arbolData.negocio.slug" class="label label-info" style="margin-left:4px;">/{{ arbolData.negocio.slug }}</span>
+    </div>
+  </div>
+
+  <div class="modal-body">
+    <!-- Barra de acciones y contadores -->
+    <div class="well" style="padding: 10px 15px; margin-bottom: 12px; background: transparent;">
+      <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px;">
+        <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px;">
+          <button type="button" class="btn btn-small" @click="expandirTodoArbol">
+            <i class="fa fa-plus-square-o"></i> Expandir todo
+          </button>
+          <button type="button" class="btn btn-small" @click="contraerTodoArbol">
+            <i class="fa fa-minus-square-o"></i> Contraer todo
+          </button>
+          <button type="button" class="btn btn-small btn-primary" @click="cargarArbolContenido">
+            <i class="fa fa-refresh"></i> Actualizar
+          </button>
+          <input type="text" v-model="arbolFiltro" class="input-medium" placeholder="Filtrar nodo..." style="margin: 0 0 0 6px; height: 22px;">
+        </div>
+
+        <div style="display: flex; flex-wrap: wrap; gap: 6px; align-items: center;">
+          <span class="label label-info">Cat. Web: {{ resumenArbol.catWeb }}</span>
+          <span class="label label-info">Ítems Web: {{ resumenArbol.itemsWeb }}</span>
+          <span class="label label-warning">Cat. POS: {{ resumenArbol.catPos }}</span>
+          <span class="label label-warning">Prod. POS: {{ resumenArbol.prodPos }}</span>
+          <span class="label label-success">Sliders: {{ resumenArbol.sliders }}</span>
+        </div>
+      </div>
+    </div>
+
+    <div v-if="arbolError" class="alert alert-error">
+      {{ arbolError }}
+    </div>
+
+    <!-- Contenedor principal: Panel TreeView + Panel Detalle -->
+    <div style="display: flex; gap: 15px; align-items: flex-start; flex-wrap: wrap;">
+      <!-- PANEL TREEVIEW -->
+      <div class="well" style="flex: 2; min-width: 340px; max-height: 65vh; overflow-y: auto; background: transparent; padding: 12px 15px; margin-bottom: 0;">
+        <div style="font-weight: bold; border-bottom: 1px solid rgba(255,255,255,0.15); padding-bottom: 6px; margin-bottom: 10px;">
+          <i class="fa fa-folder-open text-warning"></i> Estructura del Sitio y Catálogo
+        </div>
+
+        <ul style="list-style: none; margin: 0; padding: 0; font-size: 13px; line-height: 1.8;">
+          <!-- NODO RAÍZ: NEGOCIO -->
+          <li v-if="arbolData.negocio">
+            <div @click="seleccionarNodoArbol('Negocio', arbolData.negocio.nombre || 'Negocio', arbolData.negocio)"
+                 style="cursor: pointer; padding: 2px 6px; border-radius: 4px;"
+                 :style="{ background: (arbolNodoSeleccionado && arbolNodoSeleccionado.titulo === (arbolData.negocio.nombre || 'Negocio')) ? 'rgba(255,255,255,0.1)' : 'transparent' }">
+              <i class="fa fa-building text-info"></i>
+              <b>Negocio:</b> {{ arbolData.negocio.nombre || '-' }}
+              <small class="muted" v-if="arbolData.negocio.celular_informes">({{ arbolData.negocio.celular_informes }})</small>
+            </div>
+          </li>
+
+          <!-- NODO RAÍZ: WEB -->
+          <li style="margin-top: 6px;">
+            <div style="cursor: pointer; padding: 2px 6px; border-radius: 4px; background: rgba(255,255,255,0.05);"
+                 @click="toggleNodoArbol('root_web')">
+              <i class="fa" :class="estaNodoExpandido('root_web') ? 'fa-caret-down' : 'fa-caret-right'" style="width: 12px;"></i>
+              <i class="fa fa-globe text-info"></i>
+              <b>WEB</b>
+              <span class="badge badge-info">{{ (arbolData.web || []).length }}</span>
+            </div>
+
+            <ul v-show="estaNodoExpandido('root_web')" style="list-style: none; margin: 2px 0 4px 18px; padding-left: 10px; border-left: 1px dashed rgba(255,255,255,0.25);">
+              <li v-if="!arbolData.web || arbolData.web.length === 0" class="muted">Sin categorías web</li>
+
+              <li v-for="(cat, cIdx) in arbolData.web" :key="'wcat_' + cIdx" v-show="coincideFiltroArbol(cat)">
+                <div style="cursor: pointer; padding: 1px 4px; border-radius: 3px;"
+                     @click="toggleNodoArbol('wcat_' + cIdx); seleccionarNodoArbol('Categoría Web', cat.nombre || cat.titulo || 'Categoría', cat)">
+                  <i class="fa" :class="estaNodoExpandido('wcat_' + cIdx) ? 'fa-caret-down' : 'fa-caret-right'" style="width: 12px;"></i>
+                  <i class="fa fa-folder text-warning"></i>
+                  <span>{{ cat.nombre || cat.titulo || 'Categoría #' + (cIdx + 1) }}</span>
+                  <code v-if="cat.clave_txt" style="font-size: 10px; margin-left: 4px;">{{ cat.clave_txt }}</code>
+                  <span class="label" style="margin-left: 4px;">{{ (cat.subcategorias || []).length }} sub</span>
+                </div>
+
+                <ul v-show="estaNodoExpandido('wcat_' + cIdx)" style="list-style: none; margin: 2px 0 4px 18px; padding-left: 10px; border-left: 1px dashed rgba(255,255,255,0.25);">
+                  <li v-for="(sub, sIdx) in (cat.subcategorias || [])" :key="'wsub_' + cIdx + '_' + sIdx" v-show="coincideFiltroArbol(sub)">
+                    <div style="cursor: pointer; padding: 1px 4px; border-radius: 3px;"
+                         @click="toggleNodoArbol('wsub_' + cIdx + '_' + sIdx); seleccionarNodoArbol('Subcategoría Web', sub.nombre || sub.titulo || 'Subcategoría', sub)">
+                      <i class="fa" :class="estaNodoExpandido('wsub_' + cIdx + '_' + sIdx) ? 'fa-caret-down' : 'fa-caret-right'" style="width: 12px;"></i>
+                      <i class="fa fa-folder-open-o text-info"></i>
+                      <span>{{ sub.nombre || sub.titulo || 'Subcategoría #' + (sIdx + 1) }}</span>
+                      <code v-if="sub.clave_txt" style="font-size: 10px; margin-left: 4px;">{{ sub.clave_txt }}</code>
+                      <span class="badge" style="margin-left: 4px;">{{ (sub.items || []).length }}</span>
+                    </div>
+
+                    <ul v-show="estaNodoExpandido('wsub_' + cIdx + '_' + sIdx)" style="list-style: none; margin: 2px 0 4px 18px; padding-left: 10px; border-left: 1px dashed rgba(255,255,255,0.25);">
+                      <li v-for="(it, iIdx) in (sub.items || [])" :key="'wit_' + cIdx + '_' + sIdx + '_' + iIdx" v-show="coincideFiltroArbol(it)">
+                        <div style="cursor: pointer; padding: 1px 4px; border-radius: 3px;"
+                             @click="toggleNodoArbol('wit_' + cIdx + '_' + sIdx + '_' + iIdx); seleccionarNodoArbol('Ítem Web', it.titulo || it.nombre || 'Ítem', it)">
+                          <i class="fa" :class="((it.imagenes && it.imagenes.length) || (it.videos && it.videos.length)) ? (estaNodoExpandido('wit_' + cIdx + '_' + sIdx + '_' + iIdx) ? 'fa-caret-down' : 'fa-caret-right') : 'fa-file-text-o'" style="width: 12px;"></i>
+                          <span>{{ it.titulo || it.nombre || 'Ítem #' + (iIdx + 1) }}</span>
+                          <span v-if="it.precio !== null && it.precio !== undefined" class="label label-success" style="margin-left: 4px;">S/ {{ it.precio }}</span>
+                          <code v-if="it.clave_txt" style="font-size: 10px; margin-left: 4px;">{{ it.clave_txt }}</code>
+                        </div>
+
+                        <ul v-if="(it.imagenes && it.imagenes.length) || (it.videos && it.videos.length)"
+                            v-show="estaNodoExpandido('wit_' + cIdx + '_' + sIdx + '_' + iIdx)"
+                            style="list-style: none; margin: 2px 0 4px 18px; padding-left: 10px; border-left: 1px dashed rgba(255,255,255,0.2);">
+                          <li v-for="(img, imIdx) in (it.imagenes || [])" :key="'wimg_' + imIdx"
+                              @click="seleccionarNodoArbol('Imagen Web', img.clave_txt || 'Imagen #' + (imIdx + 1), img)"
+                              style="cursor: pointer; font-size: 12px; opacity: 0.85;">
+                            <i class="fa fa-picture-o text-success"></i> Imagen {{ imIdx + 1 }}
+                            <code v-if="img.clave_txt" style="font-size: 10px;">{{ img.clave_txt }}</code>
+                          </li>
+                          <li v-for="(vid, vIdx) in (it.videos || [])" :key="'wvid_' + vIdx"
+                              @click="seleccionarNodoArbol('Vídeo Web', vid.clave_txt || 'Vídeo #' + (vIdx + 1), vid)"
+                              style="cursor: pointer; font-size: 12px; opacity: 0.85;">
+                            <i class="fa fa-film text-error"></i> Vídeo {{ vIdx + 1 }}
+                            <code v-if="vid.clave_txt" style="font-size: 10px;">{{ vid.clave_txt }}</code>
+                          </li>
+                        </ul>
+                      </li>
+                    </ul>
+                  </li>
+                </ul>
+              </li>
+            </ul>
+          </li>
+
+          <!-- NODO RAÍZ: POS -->
+          <li style="margin-top: 6px;">
+            <div style="cursor: pointer; padding: 2px 6px; border-radius: 4px; background: rgba(255,255,255,0.05);"
+                 @click="toggleNodoArbol('root_pos')">
+              <i class="fa" :class="estaNodoExpandido('root_pos') ? 'fa-caret-down' : 'fa-caret-right'" style="width: 12px;"></i>
+              <i class="fa fa-shopping-cart text-warning"></i>
+              <b>POS</b>
+              <span class="badge badge-warning">{{ (arbolData.pos || []).length }}</span>
+            </div>
+
+            <ul v-show="estaNodoExpandido('root_pos')" style="list-style: none; margin: 2px 0 4px 18px; padding-left: 10px; border-left: 1px dashed rgba(255,255,255,0.25);">
+              <li v-if="!arbolData.pos || arbolData.pos.length === 0" class="muted">Sin categorías POS</li>
+
+              <li v-for="(pcat, pIdx) in arbolData.pos" :key="'pcat_' + pIdx" v-show="coincideFiltroArbol(pcat)">
+                <div style="cursor: pointer; padding: 1px 4px; border-radius: 3px;"
+                     @click="toggleNodoArbol('pcat_' + pIdx); seleccionarNodoArbol('Categoría POS', pcat.name || pcat.nombre || 'Categoría POS', pcat)">
+                  <i class="fa" :class="estaNodoExpandido('pcat_' + pIdx) ? 'fa-caret-down' : 'fa-caret-right'" style="width: 12px;"></i>
+                  <i class="fa fa-tags text-warning"></i>
+                  <span>{{ pcat.name || pcat.nombre || 'Cat POS #' + (pIdx + 1) }}</span>
+                  <code v-if="pcat.clave_txt" style="font-size: 10px; margin-left: 4px;">{{ pcat.clave_txt }}</code>
+                  <span class="label label-warning" style="margin-left: 4px;">{{ (pcat.productos || []).length }} prod</span>
+                </div>
+
+                <ul v-show="estaNodoExpandido('pcat_' + pIdx)" style="list-style: none; margin: 2px 0 4px 18px; padding-left: 10px; border-left: 1px dashed rgba(255,255,255,0.25);">
+                  <!-- Subcategorías POS -->
+                  <li v-if="pcat.subcategorias && pcat.subcategorias.length > 0">
+                    <div style="cursor: pointer; font-size: 12px; opacity: 0.85;" @click="toggleNodoArbol('psubs_' + pIdx)">
+                      <i class="fa" :class="estaNodoExpandido('psubs_' + pIdx) ? 'fa-caret-down' : 'fa-caret-right'" style="width: 12px;"></i>
+                      <i class="fa fa-sitemap"></i> Subcategorías POS ({{ pcat.subcategorias.length }})
+                    </div>
+                    <ul v-show="estaNodoExpandido('psubs_' + pIdx)" style="list-style: none; margin: 2px 0 4px 16px; padding-left: 8px; border-left: 1px dotted rgba(255,255,255,0.25);">
+                      <li v-for="(sp, spIdx) in pcat.subcategorias" :key="'psub_' + pIdx + '_' + spIdx"
+                          @click="seleccionarNodoArbol('Subcategoría POS', sp.nombre || sp.name || 'Subcategoría', sp)"
+                          style="cursor: pointer; font-size: 12px;">
+                        <i class="fa fa-tag text-info"></i> {{ sp.nombre || sp.name || 'Sub #' + (spIdx + 1) }}
+                        <code v-if="sp.clave_txt" style="font-size: 10px;">{{ sp.clave_txt }}</code>
+                      </li>
+                    </ul>
+                  </li>
+
+                  <!-- Productos POS -->
+                  <li v-for="(prod, prIdx) in (pcat.productos || [])" :key="'pprod_' + pIdx + '_' + prIdx" v-show="coincideFiltroArbol(prod)">
+                    <div style="cursor: pointer; padding: 1px 4px; border-radius: 3px;"
+                         @click="toggleNodoArbol('pprod_' + pIdx + '_' + prIdx); seleccionarNodoArbol('Producto POS', prod.name || prod.nombre || 'Producto', prod)">
+                      <i class="fa" :class="(prod.imagenes && prod.imagenes.length) ? (estaNodoExpandido('pprod_' + pIdx + '_' + prIdx) ? 'fa-caret-down' : 'fa-caret-right') : 'fa-cube'" style="width: 12px;"></i>
+                      <span>{{ prod.name || prod.nombre || 'Producto #' + (prIdx + 1) }}</span>
+                      <span v-if="prod.price !== null && prod.price !== undefined" class="label label-success" style="margin-left: 4px;">S/ {{ prod.price }}</span>
+                      <code v-if="prod.subcategoria_clave_txt" style="font-size: 10px; margin-left: 4px;" title="subcategoria_clave_txt">{{ prod.subcategoria_clave_txt }}</code>
+                    </div>
+
+                    <ul v-if="prod.imagenes && prod.imagenes.length"
+                        v-show="estaNodoExpandido('pprod_' + pIdx + '_' + prIdx)"
+                        style="list-style: none; margin: 2px 0 4px 18px; padding-left: 10px; border-left: 1px dashed rgba(255,255,255,0.2);">
+                      <li v-for="(pim, pimIdx) in prod.imagenes" :key="'pimg_' + pimIdx"
+                          @click="seleccionarNodoArbol('Imagen POS', pim.clave_txt || 'Imagen POS #' + (pimIdx + 1), pim)"
+                          style="cursor: pointer; font-size: 12px; opacity: 0.85;">
+                        <i class="fa fa-picture-o text-success"></i> Imagen {{ pimIdx + 1 }}
+                        <code v-if="pim.clave_txt" style="font-size: 10px;">{{ pim.clave_txt }}</code>
+                      </li>
+                    </ul>
+                  </li>
+                </ul>
+              </li>
+            </ul>
+          </li>
+
+          <!-- NODO RAÍZ: SLIDERS -->
+          <li style="margin-top: 6px;">
+            <div style="cursor: pointer; padding: 2px 6px; border-radius: 4px; background: rgba(255,255,255,0.05);"
+                 @click="toggleNodoArbol('root_sliders')">
+              <i class="fa" :class="estaNodoExpandido('root_sliders') ? 'fa-caret-down' : 'fa-caret-right'" style="width: 12px;"></i>
+              <i class="fa fa-picture-o text-success"></i>
+              <b>SLIDERS</b>
+              <span class="badge badge-success">{{ (arbolData.sliders || []).length }}</span>
+            </div>
+
+            <ul v-show="estaNodoExpandido('root_sliders')" style="list-style: none; margin: 2px 0 4px 18px; padding-left: 10px; border-left: 1px dashed rgba(255,255,255,0.25);">
+              <li v-if="!arbolData.sliders || arbolData.sliders.length === 0" class="muted">Sin sliders registrados</li>
+              <li v-for="(sl, slIdx) in (arbolData.sliders || [])" :key="'sl_' + slIdx" v-show="coincideFiltroArbol(sl)">
+                <div style="cursor: pointer; padding: 1px 4px; border-radius: 3px;"
+                     @click="seleccionarNodoArbol('Slider', sl.titulo || sl.title || 'Slider #' + (slIdx + 1), sl)">
+                  <i class="fa fa-image text-success"></i>
+                  <span>{{ sl.titulo || sl.title || 'Slider #' + (slIdx + 1) }}</span>
+                  <code v-if="sl.clave_txt" style="font-size: 10px; margin-left: 4px;">{{ sl.clave_txt }}</code>
+                </div>
+              </li>
+            </ul>
+          </li>
+        </ul>
+      </div>
+
+      <!-- PANEL DETALLE DEL NODO SELECCIONADO -->
+      <div class="well" style="flex: 1; min-width: 280px; max-height: 65vh; overflow-y: auto; background: transparent; padding: 12px 15px; margin-bottom: 0;">
+        <div style="font-weight: bold; border-bottom: 1px solid rgba(255,255,255,0.15); padding-bottom: 6px; margin-bottom: 10px;">
+          <i class="fa fa-info-circle text-info"></i> Detalle del Nodo
+        </div>
+
+        <div v-if="!arbolNodoSeleccionado" class="muted" style="font-size: 12px;">
+          Haz clic en cualquier elemento del árbol para ver sus propiedades y estructura JSON.
+        </div>
+
+        <div v-else>
+          <div style="margin-bottom: 8px;">
+            <span class="label label-info">{{ arbolNodoSeleccionado.tipo }}</span>
+            <h4 style="margin: 4px 0;">{{ arbolNodoSeleccionado.titulo }}</h4>
+          </div>
+
+          <div v-if="arbolNodoSeleccionado.imagenUrl" style="margin-bottom: 10px; text-align: center;">
+            <img :src="arbolNodoSeleccionado.imagenUrl" style="max-width: 100%; max-height: 140px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.2);">
+          </div>
+
+          <pre style="font-size: 11px; line-height: 1.4; max-height: 38vh; overflow: auto; background: transparent; color: inherit; border: 1px solid rgba(255,255,255,0.15);">{{ formatearJsonNodo(arbolNodoSeleccionado.datos) }}</pre>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-footer" style="text-align: left !important;">
+    <button class="btn" data-dismiss="modal">Cerrar</button>
+  </div>
+</div>
+<%={{ }}=%>

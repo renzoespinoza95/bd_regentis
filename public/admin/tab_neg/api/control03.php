@@ -127,8 +127,6 @@ Flight::route('GET /rubro/listar', function(){
 });
 
 
-// public/admin/tab_neg/api/control03.php
-
 Flight::route('POST /SubhVF/negocioAutomatico', function(){
     include DEFINITION;
     DB::query("SET NAMES 'utf8mb4'");
@@ -234,76 +232,17 @@ Flight::route('POST /SubhVF/negocioAutomatico', function(){
 
         $neg_id = DB::insertId();
 
+        DB::insert('pos_cliente', [
+            'nombres_apellidos' => 'PUBLICO GENERAL',
+            'dni' => '0001',
+            'is_activo' => 1,
+            'neg_id' => $neg_id
+        ]);
+
         DB::insert('reg_rubroxneg', [
             'neg_id' => $neg_id,
             'rubro_id' => $rubro['rubro_id'],
             'is_activo' => 1
-        ]);
-
-        DB::insert('pos_category', [
-            'name' => 'Más vendidos',
-            'icon' => '🔥',
-            'brief' => 'Productos más solicitados',
-            'color' => '#FF4D4F',
-            'priority' => 999,
-            'neg_id' => $neg_id,
-            'is_activo' => 1,
-            'clave_txt' => 'mas-vendidos',
-            'img' => 'https://barsi-img.b-cdn.net/recursos/ffc1.png'
-        ]);
-
-        $mas_category_id = DB::insertId();
-
-        $p = [
-            'name' => ucfirst(Lorem::ipsum(3)),
-            'price' => 10.50,
-            'stock' => 20
-        ];
-
-        DB::insert('pos_product', [
-            'cod_producto' => 'AUTO_' . uniqid(),
-            'name' => $p['name'],
-            'tipo_producto' => 'ABARROTES',
-            'marca_des' => 'GENERICO',
-            'price' => $p['price'],
-            'description' => ucfirst(Lorem::ipsum(8)),
-            'fecha_creacion' => $now,
-            'fecha_modificacion' => $now,
-            'neg_id' => $neg_id,
-            'is_visible' => 1
-        ]);
-
-        $product_id = DB::insertId();
-
-        DB::insert('pos_product_category', [
-            'product_id' => $product_id,
-            'category_id' => $mas_category_id,
-            'is_visible' => 1,
-            'neg_id' => $neg_id
-        ]);
-
-        DB::insert('pos_product_image', [
-            'product_id' => $product_id,
-            'img' => 'https://barsi-img.b-cdn.net/recursos/6qz5.png',
-            'orden' => 1,
-            'is_visible' => 1
-        ]);
-
-        DB::insert('pos_inventario', [
-            'product_id' => $product_id,
-            'stock_actual' => $p['stock'],
-            'neg_id' => $neg_id
-        ]);
-
-        DB::insert('pos_inventario_movimiento', [
-            'product_id' => $product_id,
-            'tipo' => 'AJUSTE',
-            'origen' => 'AJUSTE',
-            'cantidad' => $p['stock'],
-            'precio_unitario' => $p['price'],
-            'fecha' => $now,
-            'stock_resultante' => $p['stock'],
-            'neg_id' => $neg_id
         ]);
 
         DB::insert('reg_negxusu', [
@@ -345,5 +284,302 @@ Flight::route('POST /SubhVF/negocioAutomatico', function(){
             'line' => $e->getLine(),
             'file' => $e->getFile()
         ], 500);
+    }
+});
+
+// ================================================================
+// GESTIÓN DE MESAS POR NEGOCIO (resto_mesa)
+// ================================================================
+function get_resto_mesa_schema_info() {
+    $colsRaw = DB::query("SHOW COLUMNS FROM resto_mesa");
+    $cols = [];
+    $estados = ['LIBRE', 'OCUPADA', 'RESERVADA', 'MANTENIMIENTO'];
+    $defaultEstado = 'LIBRE';
+
+    foreach ($colsRaw as $c) {
+        $field = $c['Field'];
+        $cols[$field] = $c;
+        if ($field === 'estado') {
+            $type = $c['Type'] ?? '';
+            if (preg_match("/^enum\((.*)\)$/i", $type, $m)) {
+                preg_match_all("/'([^']*)'/", $m[1], $vals);
+                if (!empty($vals[1])) {
+                    $estados = $vals[1];
+                    $defaultEstado = !empty($c['Default']) ? $c['Default'] : $estados[0];
+                }
+            } elseif (!empty($c['Default'])) {
+                $defaultEstado = $c['Default'];
+                if (!in_array($defaultEstado, $estados, true)) {
+                    array_unshift($estados, $defaultEstado);
+                }
+            }
+        }
+    }
+
+    return [
+        'cols' => $cols,
+        'estados' => $estados,
+        'default_estado' => $defaultEstado,
+        'has_cols' => [
+            'numero' => isset($cols['numero']),
+            'nombre' => isset($cols['nombre']),
+            'capacidad' => isset($cols['capacidad']),
+            'estado' => isset($cols['estado']),
+            'is_activo' => isset($cols['is_activo']),
+            'ubicacion' => isset($cols['ubicacion']),
+            'descripcion' => isset($cols['descripcion']),
+            'fecha_creacion' => isset($cols['fecha_creacion'])
+        ]
+    ];
+}
+
+Flight::route('POST /QQvN/mesas/listar', function() {
+    autentificar_administrador();
+    try {
+        DB::query("SET NAMES 'utf8mb4'");
+        $data = json_decode(Flight::request()->getBody(), true) ?: $_POST;
+        $neg_id = intval($data['neg_id'] ?? 0);
+
+        if ($neg_id <= 0) {
+            Flight::json(['status' => 'error', 'msg' => 'neg_id inválido'], 400);
+            return;
+        }
+
+        $schema = get_resto_mesa_schema_info();
+        $cols = $schema['cols'];
+        $whereSoft = isset($cols['borrado_el']) ? " AND borrado_el IS NULL" : "";
+        $orderBy = isset($cols['numero']) ? "numero ASC, mesa_id ASC" : "mesa_id ASC";
+
+        $rows = DB::query("
+            SELECT *
+            FROM resto_mesa
+            WHERE neg_id = %i {$whereSoft}
+            ORDER BY {$orderBy}
+        ", $neg_id);
+
+        Flight::json([
+            'status' => 'ok',
+            'rows' => $rows,
+            'estados' => $schema['estados'],
+            'has_cols' => $schema['has_cols']
+        ]);
+    } catch (Throwable $e) {
+        Flight::json(['status' => 'error', 'msg' => $e->getMessage()], 500);
+    }
+});
+
+Flight::route('POST /QQvN/mesas/crear_cantidad', function() {
+    autentificar_administrador();
+    try {
+        DB::query("SET NAMES 'utf8mb4'");
+        $data = json_decode(Flight::request()->getBody(), true) ?: $_POST;
+        $neg_id = intval($data['neg_id'] ?? 0);
+        $cantidad = intval($data['cantidad'] ?? 0);
+        $prefijo = trim($data['prefijo'] ?? 'Mesa');
+        $capacidad = intval($data['capacidad'] ?? 4);
+
+        if ($neg_id <= 0) {
+            Flight::json(['status' => 'error', 'msg' => 'neg_id inválido'], 400);
+            return;
+        }
+        if ($cantidad <= 0 || $cantidad > 100) {
+            Flight::json(['status' => 'error', 'msg' => 'Cantidad inválida (1 a 100)'], 400);
+            return;
+        }
+        if ($prefijo === '') {
+            $prefijo = 'Mesa';
+        }
+        if ($capacidad <= 0) {
+            $capacidad = 4;
+        }
+
+        $schema = get_resto_mesa_schema_info();
+        $cols = $schema['cols'];
+        $whereSoft = isset($cols['borrado_el']) ? " AND borrado_el IS NULL" : "";
+
+        if (isset($cols['numero'])) {
+            $baseNum = intval(DB::queryFirstField("
+                SELECT COALESCE(MAX(numero), 0)
+                FROM resto_mesa
+                WHERE neg_id = %i {$whereSoft}
+            ", $neg_id));
+        } else {
+            $baseNum = intval(DB::queryFirstField("
+                SELECT COUNT(*)
+                FROM resto_mesa
+                WHERE neg_id = %i {$whereSoft}
+            ", $neg_id));
+        }
+
+        DB::startTransaction();
+        try {
+            $now = date('Y-m-d H:i:s');
+            for ($i = 1; $i <= $cantidad; $i++) {
+                $numActual = $baseNum + $i;
+                $insertData = [
+                    'neg_id' => $neg_id
+                ];
+
+                if (isset($cols['numero'])) {
+                    $insertData['numero'] = $numActual;
+                }
+                if (isset($cols['nombre'])) {
+                    $insertData['nombre'] = $prefijo . ' ' . $numActual;
+                }
+                if (isset($cols['capacidad'])) {
+                    $insertData['capacidad'] = $capacidad;
+                }
+                if (isset($cols['estado'])) {
+                    $insertData['estado'] = $schema['default_estado'];
+                }
+                if (isset($cols['is_activo'])) {
+                    $insertData['is_activo'] = 1;
+                }
+                if (isset($cols['fecha_creacion'])) {
+                    $insertData['fecha_creacion'] = $now;
+                }
+
+                DB::insert('resto_mesa', $insertData);
+            }
+            DB::commit();
+        } catch (Throwable $ex) {
+            DB::rollback();
+            throw $ex;
+        }
+
+        Flight::json([
+            'status' => 'ok',
+            'msg' => $cantidad . ' mesa(s) creada(s) correctamente'
+        ]);
+    } catch (Throwable $e) {
+        Flight::json(['status' => 'error', 'msg' => $e->getMessage()], 500);
+    }
+});
+
+Flight::route('POST /QQvN/mesas/editar', function() {
+    autentificar_administrador();
+    try {
+        DB::query("SET NAMES 'utf8mb4'");
+        $data = json_decode(Flight::request()->getBody(), true) ?: $_POST;
+        $neg_id = intval($data['neg_id'] ?? 0);
+        $mesa_id = intval($data['mesa_id'] ?? 0);
+
+        if ($neg_id <= 0 || $mesa_id <= 0) {
+            Flight::json(['status' => 'error', 'msg' => 'Parámetros inválidos'], 400);
+            return;
+        }
+
+        $schema = get_resto_mesa_schema_info();
+        $cols = $schema['cols'];
+        $updateData = [];
+
+        if (isset($cols['numero']) && isset($data['numero'])) {
+            $updateData['numero'] = intval($data['numero']);
+        }
+        if (isset($cols['nombre']) && isset($data['nombre'])) {
+            $nombre = trim($data['nombre']);
+            if ($nombre === '') {
+                Flight::json(['status' => 'error', 'msg' => 'El nombre de la mesa es obligatorio'], 400);
+                return;
+            }
+            $updateData['nombre'] = $nombre;
+        }
+        if (isset($cols['capacidad']) && isset($data['capacidad'])) {
+            $updateData['capacidad'] = max(1, intval($data['capacidad']));
+        }
+        if (isset($cols['estado']) && isset($data['estado'])) {
+            $updateData['estado'] = trim($data['estado']);
+        }
+        if (isset($cols['ubicacion']) && isset($data['ubicacion'])) {
+            $updateData['ubicacion'] = trim($data['ubicacion']);
+        }
+        if (isset($cols['descripcion']) && isset($data['descripcion'])) {
+            $updateData['descripcion'] = trim($data['descripcion']);
+        }
+        if (isset($cols['is_activo']) && isset($data['is_activo'])) {
+            $updateData['is_activo'] = intval($data['is_activo']) ? 1 : 0;
+        }
+
+        if (!empty($updateData)) {
+            DB::update('resto_mesa', $updateData, 'mesa_id = %i AND neg_id = %i', $mesa_id, $neg_id);
+        }
+
+        Flight::json(['status' => 'ok', 'msg' => 'Mesa actualizada']);
+    } catch (Throwable $e) {
+        Flight::json(['status' => 'error', 'msg' => $e->getMessage()], 500);
+    }
+});
+
+Flight::route('POST /QQvN/mesas/estado', function() {
+    autentificar_administrador();
+    try {
+        DB::query("SET NAMES 'utf8mb4'");
+        $data = json_decode(Flight::request()->getBody(), true) ?: $_POST;
+        $neg_id = intval($data['neg_id'] ?? 0);
+        $mesa_id = intval($data['mesa_id'] ?? 0);
+        $estado = trim($data['estado'] ?? '');
+
+        if ($neg_id <= 0 || $mesa_id <= 0 || $estado === '') {
+            Flight::json(['status' => 'error', 'msg' => 'Parámetros inválidos'], 400);
+            return;
+        }
+
+        DB::update('resto_mesa', ['estado' => $estado], 'mesa_id = %i AND neg_id = %i', $mesa_id, $neg_id);
+        Flight::json(['status' => 'ok']);
+    } catch (Throwable $e) {
+        Flight::json(['status' => 'error', 'msg' => $e->getMessage()], 500);
+    }
+});
+
+Flight::route('POST /QQvN/mesas/activo', function() {
+    autentificar_administrador();
+    try {
+        DB::query("SET NAMES 'utf8mb4'");
+        $data = json_decode(Flight::request()->getBody(), true) ?: $_POST;
+        $neg_id = intval($data['neg_id'] ?? 0);
+        $mesa_id = intval($data['mesa_id'] ?? 0);
+        $is_activo = intval($data['is_activo'] ?? -1);
+
+        if ($neg_id <= 0 || $mesa_id <= 0 || ($is_activo !== 0 && $is_activo !== 1)) {
+            Flight::json(['status' => 'error', 'msg' => 'Parámetros inválidos'], 400);
+            return;
+        }
+
+        DB::update('resto_mesa', ['is_activo' => $is_activo], 'mesa_id = %i AND neg_id = %i', $mesa_id, $neg_id);
+        Flight::json(['status' => 'ok']);
+    } catch (Throwable $e) {
+        Flight::json(['status' => 'error', 'msg' => $e->getMessage()], 500);
+    }
+});
+
+Flight::route('POST /QQvN/mesas/eliminar', function() {
+    autentificar_administrador();
+    try {
+        DB::query("SET NAMES 'utf8mb4'");
+        $data = json_decode(Flight::request()->getBody(), true) ?: $_POST;
+        $neg_id = intval($data['neg_id'] ?? 0);
+        $mesa_id = intval($data['mesa_id'] ?? 0);
+
+        if ($neg_id <= 0 || $mesa_id <= 0) {
+            Flight::json(['status' => 'error', 'msg' => 'Parámetros inválidos'], 400);
+            return;
+        }
+
+        $schema = get_resto_mesa_schema_info();
+        $cols = $schema['cols'];
+
+        if (isset($cols['borrado_el'])) {
+            $upd = ['borrado_el' => date('Y-m-d H:i:s')];
+            if (isset($cols['is_activo'])) {
+                $upd['is_activo'] = 0;
+            }
+            DB::update('resto_mesa', $upd, 'mesa_id = %i AND neg_id = %i', $mesa_id, $neg_id);
+        } else {
+            DB::delete('resto_mesa', 'mesa_id = %i AND neg_id = %i', $mesa_id, $neg_id);
+        }
+
+        Flight::json(['status' => 'ok', 'msg' => 'Mesa eliminada']);
+    } catch (Throwable $e) {
+        Flight::json(['status' => 'error', 'msg' => $e->getMessage()], 500);
     }
 });

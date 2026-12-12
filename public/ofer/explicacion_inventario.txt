@@ -1,0 +1,101 @@
+CICLO COMPLETO DE PRODUCTO E INVENTARIO (bd_regentis)
+===================================================
+
+1. ALTA DE PRODUCTO Y STOCK INICIAL
+- pos_product: maestro del item (product_id, cod_producto, name, tipo_producto, price, neg_id, subcategoria_id, variantes_json).
+- pos_product_category: vincula product_id con category_id.
+- pos_inventario: saldo vivo por negocio (inventario_id, product_id, neg_id, stock_actual, stock_min, stock_max). Al crear producto inicia en stock_actual = 0.
+
+2. FLUJO DE COMPRA (ABASTECIMIENTO -> ENTRADA)
+- pos_proveedor: registra distribuidor (proveedor_id, nombre, ruc, neg_id).
+- pos_compra: cabecera de factura/guia (compra_id, proveedor_id, neg_id, total_compra).
+- pos_compra_detalle: lineas compradas (compra_id, product_id, cantidad, precio_unitario, subtotal).
+- pos_inventario (UPDATE): suma cantidad a stock_actual.
+- pos_inventario_movimiento (INSERT): kardex historico -> tipo='ENTRADA', origen='COMPRA', cantidad, precio_unitario, stock_resultante, referencia_id=compra_id, referencia_tabla='pos_compra'.
+
+3. FLUJO DE VENTA POS Y CANALES (SALIDA)
+A) Venta Directa / Mostrador / Mesa:
+- pos_venta_borrador (opcional): pre-cuenta temporal (contenido_json, cliente_id). Al cobrar se marca borrado_el.
+- pos_product_order: cabecera de venta (product_order_id, total_fees, tax, serial='VD-...', usu_id_vendedor, cliente_id, tipo_pago, modo_order, neg_id).
+- pos_product_order_detail: detalle vendido (product_order_id, product_id, product_name, amount, price_item).
+- pos_inventario (UPDATE): resta amount a stock_actual.
+- pos_inventario_movimiento (INSERT): kardex -> tipo='SALIDA', origen='VENTA', cantidad=amount, precio_unitario=price_item, stock_resultante, referencia_id=product_order_id, referencia_tabla='pos_product_order'.
+
+B) Flujo Web / Carrito / Delivery:
+- reg_carrito + reg_carrito_detalle: pedido online (estado: activo -> transito -> comprado/enviado; tipo_pedido: DELIVERY, RECOGER_TIENDA, MESA_PEDIDO).
+- reg_yaplin: validacion de voucher Yape/Plin vinculado a carrito_id (estado: PENDIENTE -> VALIDADO).
+- deli_entrega: despacho motorizado (carrito_id, trab_usu_id, estado: nuevo -> transito -> entregado). Al concretar venta genera pos_product_order y descuenta inventario.
+
+C) Cobros y Creditos:
+- pos_pago: registra abonos reales (product_order_id, concepto: ADELANTO/PAGO/SALDO, tipo_pago, monto, yaplin_id).
+- pos_por_pagar: cuenta corriente si tipo_pago='POR_PAGAR' (tipo_movimiento: DEUDA_INICIAL, PAGO; monto_total_order, monto_pagado, monto_restante).
+
+4. AJUSTES Y DEVOLUCIONES
+- Devolucion cliente: tipo='ENTRADA', origen='DEVOLUCION' -> suma stock_actual.
+- Merma / Conteo fisico: tipo='AJUSTE', origen='AJUSTE' -> corrige stock_actual al valor real.
+
+---------------------------------------------------
+EJEMPLO PRACTICO (Negocio neg_id = 109 "Moto Racing")
+---------------------------------------------------
+- Producto: "Casco Integral KronoShield Apex ECE" (product_id = 1001, precio venta = 340.00).
+- Paso 1 (Inicio): stock_actual = 0.
+- Paso 2 (Compra): Proveedor entrega 10 cascos a S/ 200.00 c/u (Total S/ 2000.00).
+  -> stock_actual pasa de 0 a 10. Kardex registra ENTRADA / COMPRA / +10 / stock_resultante=10.
+- Paso 3 (Venta): Vendedor vende 2 cascos a S/ 340.00 c/u por YAPE (Total S/ 680.00).
+  -> stock_actual pasa de 10 a 8. Kardex registra SALIDA / VENTA / -2 / stock_resultante=8.
+- Paso 4 (Ajuste): 1 casco danado en almacen.
+  -> stock_actual pasa de 8 a 7. Kardex registra AJUSTE / AJUSTE / 1 / stock_resultante=7.
+
+---------------------------------------------------
+QUERIES DE EJEMPLO (SQL / MariaDB)
+---------------------------------------------------
+
+-- 1. REGISTRAR COMPRA (+10 unidades de product_id 1001)
+INSERT INTO pos_compra (proveedor_id, neg_id, observaciones, total_compra)
+VALUES (2, 109, 'Factura F001-450', 2000.00);
+SET @compra_id = LAST_INSERT_ID();
+
+INSERT INTO pos_compra_detalle (compra_id, product_id, cantidad, precio_unitario, subtotal)
+VALUES (@compra_id, 1001, 10, 200.00, 2000.00);
+
+UPDATE pos_inventario
+SET stock_actual = stock_actual + 10
+WHERE product_id = 1001 AND neg_id = 109;
+
+INSERT INTO pos_inventario_movimiento
+(product_id, tipo, origen, cantidad, precio_unitario, stock_resultante, referencia_id, referencia_tabla, neg_id)
+SELECT 1001, 'ENTRADA', 'COMPRA', 10, 200.00, stock_actual, @compra_id, 'pos_compra', 109
+FROM pos_inventario WHERE product_id = 1001 AND neg_id = 109;
+
+-- 2. REGISTRAR VENTA POS (-2 unidades de product_id 1001)
+INSERT INTO pos_product_order (total_fees, tax, serial, usu_id_vendedor, cliente_id, tipo_pago, modo_order, neg_id)
+VALUES (680.00, 0.00, 'VD-20261205-001', 112, 119, 'YAPE', 'PAGO_DIRECTO', 109);
+SET @order_id = LAST_INSERT_ID();
+
+INSERT INTO pos_product_order_detail (product_order_id, product_id, product_name, amount, price_item, fecha_creacion)
+VALUES (@order_id, 1001, 'Casco Integral KronoShield Apex ECE', 2, 340.00, NOW());
+
+INSERT INTO pos_pago (neg_id, product_order_id, concepto, tipo_pago, monto, referencia, usu_id)
+VALUES (109, @order_id, 'PAGO', 'YAPE', 680.00, 'OP-998877', 112);
+
+UPDATE pos_inventario
+SET stock_actual = stock_actual - 2
+WHERE product_id = 1001 AND neg_id = 109;
+
+INSERT INTO pos_inventario_movimiento
+(product_id, tipo, origen, cantidad, precio_unitario, stock_resultante, referencia_id, referencia_tabla, neg_id)
+SELECT 1001, 'SALIDA', 'VENTA', 2, 340.00, stock_actual, @order_id, 'pos_product_order', 109
+FROM pos_inventario WHERE product_id = 1001 AND neg_id = 109;
+
+-- 3. CONSULTAR KARDEX COMPLETO DE UN PRODUCTO
+SELECT m.fecha, m.tipo, m.origen, m.cantidad, m.precio_unitario, m.stock_resultante, m.referencia_tabla, m.referencia_id
+FROM pos_inventario_movimiento m
+WHERE m.product_id = 1001 AND m.neg_id = 109
+ORDER BY m.inventario_movimiento_id DESC;
+
+-- 4. REPORTE DE STOCK CRITICO (Productos bajo stock_min)
+SELECT p.cod_producto, p.name, i.stock_actual, i.stock_min
+FROM pos_inventario i
+INNER JOIN pos_product p ON p.product_id = i.product_id
+WHERE i.neg_id = 109 AND i.stock_actual <= i.stock_min AND p.borrado_el IS NULL;
+

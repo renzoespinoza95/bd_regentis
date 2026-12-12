@@ -1,39 +1,58 @@
-<!-- Modal Crear Negocio -->
+{{=<% %>=}}
+<!-- Modal Crear Negocio Automático -->
 <div id="modalCrearNeg" class="modal hide fade" tabindex="-1">
   <div class="modal-header">
     <button type="button" class="close" data-dismiss="modal">×</button>
-    <h3>Nuevo Negocio (Automático)</h3>
+    <h3><i class="icon-plus-sign"></i> Nuevo Negocio</h3>
   </div>
   <div class="modal-body">
-    <div v-if="adminTieneNegocio" class="alert alert-block alert-error" style="margin-bottom: 0;">
-      <h4>¡Aviso!</h4>
-      Esta cuenta ya administra un negocio. No se puede crear otro.
+    <div v-if="verificandoAdminNegocio" class="alert alert-info">
+      Verificando disponibilidad...
     </div>
-    <form v-else class="form-horizontal">
-      <div class="control-group">
-        <label class="control-label">Nombre del Negocio</label>
-        <div class="controls">
-          <input type="text" class="span3" v-model="nuevoNeg.nombre" placeholder="Nombre del negocio">
+
+    <div v-else-if="adminTieneNegocio" class="alert alert-warning">
+      Ya administras el negocio activo: <b>{{ adminNegocioNombre }}</b>.
+    </div>
+
+    <div v-else>
+      <div class="row-fluid">
+        <div class="span12">
+          <label>Nombre del Negocio *</label>
+          <input type="text" v-model="nuevoNeg.nombre" class="span12" placeholder="Ej. Bodega San Martín">
         </div>
       </div>
-      <div class="control-group">
-        <label class="control-label">Slug</label>
-        <div class="controls">
-          <input type="text" class="span3" v-model="nuevoNeg.slug" placeholder="Ej: mi-tienda-online">
+
+      <div class="row-fluid">
+        <div class="span6">
+          <label>Slug (URL)</label>
+          <input type="text" v-model="nuevoNeg.slug" class="span12" readonly>
+        </div>
+        <div class="span6">
+          <label>Celular Yape / Informes</label>
+          <input type="text" v-model="nuevoNeg.celular_yape" class="span12" placeholder="Ej. 999888777">
         </div>
       </div>
-      <div class="control-group">
-        <label class="control-label">Celular (Yape)</label>
-        <div class="controls">
-          <input type="text" class="span3" v-model="nuevoNeg.celular_yape" placeholder="Número de celular Yape">
-        </div>
-      </div>
-    </form>
+    </div>
   </div>
-  <div class="modal-footer" style="text-align: left !important; display: flex; gap: 10px; align-items: center;">
-    <button v-if="!adminTieneNegocio" class="btn btn-primary" @click="crearNeg">Crear Negocio Automático</button>
-    <button v-if="!adminTieneNegocio" class="btn btn-warning" @click="llenarRandomNegocio" style="background-color: #f89406; color: #fff;">Random</button>
-    <button class="btn" data-dismiss="modal">Cerrar</button>
+  <div class="modal-footer" style="text-align: left !important;">
+    <button
+      type="button"
+      class="btn btn-success"
+      @click="crearNegocio"
+      :disabled="verificandoAdminNegocio || adminTieneNegocio"
+    >
+      <i class="icon-ok icon-white"></i> Crear Negocio
+    </button>
+    <button
+      type="button"
+      class="btn"
+      @click="llenarRandomNegocio"
+      :disabled="verificandoAdminNegocio || adminTieneNegocio"
+      style="background-color: #17a2b8; border-color: #138496; color: #ffffff; text-shadow: none;"
+    >
+      <i class="fa fa-random"></i> Random
+    </button>
+    <button type="button" class="btn" data-dismiss="modal">Cancelar</button>
   </div>
 </div>
 
@@ -41,68 +60,98 @@
 <div id="modalEditarNeg" class="modal hide fade" tabindex="-1">
   <div class="modal-header">
     <button type="button" class="close" data-dismiss="modal">×</button>
-    <h3>Editar Negocio</h3>
+    <h3><i class="icon-pencil"></i> Editar Negocio <small v-if="formNeg.neg_id">#{{ formNeg.neg_id }}</small></h3>
   </div>
   <div class="modal-body">
-    <form class="form-horizontal">
-      <div class="control-group">
-        <label class="control-label">Código (cod_neg)</label>
-        <div class="controls">
-          <input type="text" class="span3" v-model="formNeg.cod_neg" placeholder="Código del negocio">
-        </div>
+    <div class="row-fluid">
+      <div class="span4">
+        <label>Código Negocio (cod_neg) *</label>
+        <input type="text" v-model="formNeg.cod_neg" class="span12" placeholder="Ej. NEGD9F8C68">
       </div>
-      <div class="control-group">
-        <label class="control-label">Nombre</label>
-        <div class="controls">
-          <input type="text" class="span3" v-model="formNeg.nombre" placeholder="Nombre del negocio">
-        </div>
+      <div class="span8">
+        <label>Nombre del Negocio *</label>
+        <input type="text" v-model="formNeg.nombre" @input="actualizarSlugEditarNeg" class="span12" placeholder="Nombre del negocio">
       </div>
-      <div class="control-group">
-        <label class="control-label">Puesto</label>
-        <div class="controls">
-          <input type="text" class="span3" v-model="formNeg.puesto" placeholder="Número o nombre de puesto">
-        </div>
+    </div>
+
+    <div class="row-fluid">
+      <div class="span6">
+        <label>Slug (URL)</label>
+        <input
+          type="text"
+          v-model="formNeg.slug"
+          @input="formatearSlugEditarNeg"
+          @blur="limpiarSlugEditarNeg"
+          class="span12"
+          placeholder="slug-del-negocio"
+        >
       </div>
-      <div class="control-group">
-        <label class="control-label">URL del Logo</label>
-        <div class="controls">
-          <input type="text" class="span3" v-model="formNeg.img_logo" placeholder="https://...">
-        </div>
+      <div class="span6">
+        <label>Puesto</label>
+        <input type="text" v-model="formNeg.puesto" class="span12" placeholder="Ej. Puesto 12">
       </div>
-      <div class="control-group">
-        <label class="control-label">Celular Informes</label>
-        <div class="controls">
-          <input type="text" class="span3" v-model="formNeg.celular_informes" placeholder="Celular de contacto">
-        </div>
+    </div>
+
+    <div class="row-fluid">
+      <div class="span6">
+        <label>Mercado</label>
+        <v-select
+          v-model="formNeg.mercado_id"
+          :options="mercadosOptions"
+          label="nombre"
+          placeholder="Seleccione mercado..."
+        ></v-select>
       </div>
-      <div class="control-group">
-        <label class="control-label">Dirección</label>
-        <div class="controls">
-          <input type="text" class="span3" v-model="formNeg.direccion" placeholder="Dirección exacta">
-        </div>
+      <div class="span6">
+        <label>Celular Informes</label>
+        <input type="text" v-model="formNeg.celular_informes" class="span12" placeholder="Ej. 999888777">
       </div>
-      <div class="control-group">
-        <label class="control-label">Fin Premium</label>
-        <div class="controls">
-          <input type="date" class="span3" v-model="formNeg.fecha_fin_premium">
-        </div>
+    </div>
+
+    <div class="row-fluid" style="margin-top: 8px;">
+      <div class="span6">
+        <label>Dirección</label>
+        <input type="text" v-model="formNeg.direccion" class="span12" placeholder="Dirección del negocio">
       </div>
-      <div class="control-group">
-        <label class="control-label">Mercado</label>
-        <div class="controls">
-          <v-select :options="mercadosOptions" label="nombre" v-model="formNeg.mercado_id" placeholder="Seleccione mercado" style="width: 280px;"></v-select>
-        </div>
+      <div class="span6">
+        <label>Fecha Fin Premium</label>
+        <input type="date" v-model="formNeg.fecha_fin_premium" class="span12">
       </div>
-      <div class="control-group">
-        <label class="control-label">Rubros</label>
-        <div class="controls">
-          <v-select :options="rubrosOptions" label="nombre" multiple v-model="formNeg.rubros" placeholder="Seleccione rubros" style="width: 280px;"></v-select>
-        </div>
+    </div>
+
+    <div class="row-fluid">
+      <div class="span12">
+        <label>URL Logo</label>
+        <input type="text" v-model="formNeg.img_logo" class="span12" placeholder="https://...">
       </div>
-    </form>
+    </div>
+
+    <div class="row-fluid">
+      <div class="span12">
+        <label>Rubros</label>
+        <v-select
+          multiple
+          v-model="formNeg.rubros"
+          :options="rubrosOptions"
+          label="nombre"
+          placeholder="Seleccione rubros..."
+        ></v-select>
+      </div>
+    </div>
   </div>
   <div class="modal-footer" style="text-align: left !important;">
-    <button class="btn btn-primary" @click="guardarNeg">Guardar cambios</button>
-    <button class="btn" data-dismiss="modal">Cancelar</button>
+    <button type="button" class="btn btn-primary" @click="guardarEdicionNegocio">
+      <i class="icon-ok icon-white"></i> Guardar Cambios
+    </button>
+    <button
+      type="button"
+      class="btn"
+      @click="llenarRandomEditarNegocio"
+      style="background-color: #17a2b8; border-color: #138496; color: #ffffff; text-shadow: none;"
+    >
+      <i class="fa fa-random"></i> Random
+    </button>
+    <button type="button" class="btn" data-dismiss="modal">Cancelar</button>
   </div>
 </div>
+<%={{ }}=%>

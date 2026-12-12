@@ -1,0 +1,24 @@
+<div v-show="vista === 'inventario'">
+  <div class="form-actions">
+    <button class="btn" @click="listarInventario">
+      <i class="icon-refresh"></i> Actualizar
+    </button>
+    <span class="muted" style="margin-left:15px;">
+      <i class="fa fa-thumbs-up" style="color:green"></i> stock sobre el mínimo &nbsp;&nbsp;
+      <i class="fa fa-thumbs-down" style="color:red"></i> stock igual o bajo el mínimo
+    </span>
+  </div>
+
+  <table id="tablaInv" class="table table-bordered table-striped">
+    <thead>
+      <tr>
+        <th>Producto</th>
+        <th>Stock</th>
+        <th>Mínimo</th>
+        <th>Máximo</th>
+        <th>Acciones</th>
+      </tr>
+    </thead>
+    <tbody></tbody>
+  </table>
+</div>

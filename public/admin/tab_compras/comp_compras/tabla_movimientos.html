@@ -1,0 +1,56 @@
+<div v-show="vista === 'movimientos'">
+  <div class="well well-small">
+    <div class="row-fluid">
+      <div class="span4">
+        <label>Producto</label>
+        <v-select :options="productosSelect" label="name" v-model="filtroMov.producto" placeholder="Todos los productos"></v-select>
+      </div>
+      <div class="span2">
+        <label>Tipo</label>
+        <select v-model="filtroMov.tipo" class="input-block-level">
+          <option value="">Todos</option>
+          <option value="ENTRADA">ENTRADA</option>
+          <option value="SALIDA">SALIDA</option>
+          <option value="AJUSTE">AJUSTE</option>
+        </select>
+      </div>
+      <div class="span2">
+        <label>Origen</label>
+        <select v-model="filtroMov.origen" class="input-block-level">
+          <option value="">Todos</option>
+          <option value="COMPRA">COMPRA</option>
+          <option value="VENTA">VENTA</option>
+          <option value="AJUSTE">AJUSTE</option>
+          <option value="DEVOLUCION">DEVOLUCION</option>
+        </select>
+      </div>
+      <div class="span2">
+        <label>Desde</label>
+        <input type="date" v-model="filtroMov.fecha_ini" class="input-block-level">
+      </div>
+      <div class="span2">
+        <label>Hasta</label>
+        <input type="date" v-model="filtroMov.fecha_fin" class="input-block-level">
+      </div>
+    </div>
+    <button class="btn btn-primary" @click="buscarMovimientos"><i class="icon-search icon-white"></i> Buscar</button>
+    <button class="btn" @click="limpiarFiltroMov">Limpiar</button>
+    <span class="muted" style="margin-left:10px;">Se muestran hasta 1000 movimientos, los más recientes primero.</span>
+  </div>
+
+  <table id="tablaMov" class="table table-bordered table-striped">
+    <thead>
+      <tr>
+        <th>Fecha</th>
+        <th>Producto</th>
+        <th>Tipo</th>
+        <th>Origen</th>
+        <th>Cantidad</th>
+        <th>Precio</th>
+        <th>Stock resultante</th>
+        <th>Referencia</th>
+      </tr>
+    </thead>
+    <tbody></tbody>
+  </table>
+</div>

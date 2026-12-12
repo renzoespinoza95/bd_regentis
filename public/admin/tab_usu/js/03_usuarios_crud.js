@@ -68,6 +68,9 @@ const usuariosCrudMixin = {
         if (typeof agregarScrollBotones === 'function') {
           agregarScrollBotones($(sel));
         }
+        if (typeof this.actualizarFlechasScroll === 'function') {
+          this.actualizarFlechasScroll();
+        }
       });
     },
     abrirModalEditar(u) {
